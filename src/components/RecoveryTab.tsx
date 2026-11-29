@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
-import { api, type DayHealth, type HealthConnectStatus } from "../api";
+import { api, type DayHealth, type HealthConnectStatus, type Phase } from "../api";
 import { TimeSeriesChart } from "../charts/TimeSeriesChart";
-import { isoDate, today } from "../charts/RangePicker";
+import { RangePicker, isoDate, today, useSavedRange } from "../charts/RangePicker";
 import { formatDate, formatTime, parseLocal } from "../format";
 import { IS_ANDROID } from "../platform";
 import { latestRecoveryText } from "../recovery";
@@ -55,6 +55,8 @@ export function RecoveryTab() {
   const [status, setStatus] = useState<HealthConnectStatus | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [range, setRange] = useSavedRange("recovery");
+  const [phases, setPhases] = useState<Phase[]>([]);
   const loadStatus = () => {
     if (IS_ANDROID)
       api
@@ -63,6 +65,7 @@ export function RecoveryTab() {
         .catch(() => {});
   };
   useEffect(() => {
+    api.listPhases().then(setPhases);
     loadStatus();
     window.addEventListener(HEALTH_SYNCED, loadStatus);
     return () => window.removeEventListener(HEALTH_SYNCED, loadStatus);
@@ -134,6 +137,7 @@ export function RecoveryTab() {
           </p>
         )}
         {msg && <p className="small">{msg}</p>}
+        {metrics.length > 0 && <RangePicker value={range} onChange={setRange} phases={phases} />}
       </section>
       {metrics.map((m) => (
         <section key={m.key} className="card">
@@ -151,6 +155,7 @@ export function RecoveryTab() {
             yFormat={m.key === "sleep_s" ? (v) => hm(v) : (v) => Math.round(v).toLocaleString()}
             zero={m.key === "steps"}
             height={200}
+            range={range}
           />
         </section>
       ))}

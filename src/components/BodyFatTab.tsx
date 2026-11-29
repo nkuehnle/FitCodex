@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { api, type InBodyScan, type MeasurementRow, type WeighInRow } from "../api";
 import { usePrefs } from "../App";
 import { TimeSeriesChart, type Series } from "../charts/TimeSeriesChart";
+import type { Range } from "../charts/RangePicker";
 import { bodyFatSeries, type Pt, type Sex } from "../bodyfat";
 import { toUnit } from "../format";
 import { COMPARE_CHANGED, CompareCard, parseAges, Standing, whoOf } from "./Standing";
@@ -14,7 +15,7 @@ const axis = (v: number) => String(Number(v.toFixed(1)));
 
 /** Your profile (sex, height, birth year: "data"), or body fat % (scans, Navy and RFM estimates)
  *  and lean, muscle and fat mass, measured and estimated ("charts"). */
-export function BodyFatTab({ mode }: { mode: "data" | "charts" }) {
+export function BodyFatTab({ mode, range }: { mode: "data" | "charts"; range?: Range }) {
   const { unit } = usePrefs();
   const [data, setData] = useState<{ m: MeasurementRow[]; scans: InBodyScan[]; w: WeighInRow[] } | null>(null);
   const [sex, setSex] = useState<Sex | null>(null);
@@ -142,7 +143,7 @@ export function BodyFatTab({ mode }: { mode: "data" | "charts" }) {
       <section className="card">
         <h2 className="section-title">Body fat %</h2>
         {fat.length ? (
-          <TimeSeriesChart series={fat} unit="%" height={240} yFormat={axis} title="Body fat %" />
+          <TimeSeriesChart series={fat} unit="%" height={240} yFormat={axis} title="Body fat %" range={range} />
         ) : (
           <p className="muted small">
             {needsProfile
@@ -191,7 +192,7 @@ export function BodyFatTab({ mode }: { mode: "data" | "charts" }) {
       <section className="card">
         <h2 className="section-title">Lean and muscle mass</h2>
         {lean.length ? (
-          <TimeSeriesChart series={lean} unit={unit} height={240} yFormat={axis} title="Lean and muscle mass" />
+          <TimeSeriesChart series={lean} unit={unit} height={240} yFormat={axis} title="Lean and muscle mass" range={range} />
         ) : (
           <p className="muted small">Needs body fat readings (above) and weigh-ins within a week of them.</p>
         )}
@@ -199,7 +200,7 @@ export function BodyFatTab({ mode }: { mode: "data" | "charts" }) {
       {fatMass.length > 0 && (
         <section className="card">
           <h2 className="section-title">Fat mass</h2>
-          <TimeSeriesChart series={fatMass} unit={unit} height={220} yFormat={axis} title="Fat mass" />
+          <TimeSeriesChart series={fatMass} unit={unit} height={220} yFormat={axis} title="Fat mass" range={range} />
         </section>
       )}
       <p className="muted small">
