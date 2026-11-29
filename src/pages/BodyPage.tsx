@@ -19,7 +19,7 @@ import {
   type WeighInRow,
 } from "../api";
 import { usePrefs } from "../App";
-import { RangePicker, inRange, today, useSavedRange } from "../charts/RangePicker";
+import { RangePicker, inRange, today, useSavedRange, type Range } from "../charts/RangePicker";
 import { TimeSeriesChart, type Band, type Point, type Series } from "../charts/TimeSeriesChart";
 import { useChartTheme, type ChartTheme } from "../charts/theme";
 import { BodyFatTab } from "../components/BodyFatTab";
@@ -64,8 +64,27 @@ function resolve(path: string[]): { mode: Mode; tab: string; part?: string } {
   return { mode, tab, part: a === "parts" ? b : undefined };
 }
 
+/** The last tab opened in each mode, so coming back to Measure (or switching mode) lands there. */
+const TAB_KEY = "fitledger.body.tab";
+function lastTab(mode: Mode): string | null {
+  try {
+    return localStorage.getItem(`${TAB_KEY}:${mode}`);
+  } catch {
+    return null;
+  }
+}
+
 export default function BodyPage({ path }: { path: string[] }) {
-  const { mode, tab, part } = resolve(path);
+  const bare = path.length === 0 ? (["charts"] as string[]) : path;
+  const saved = bare.length === 1 && (bare[0] === "charts" || bare[0] === "data") ? lastTab(bare[0]) : null;
+  const { mode, tab, part } = resolve(saved ? [bare[0], saved] : bare);
+  useEffect(() => {
+    try {
+      localStorage.setItem(`${TAB_KEY}:${mode}`, tab);
+    } catch {
+      /* storage unavailable */
+    }
+  }, [mode, tab]);
   // Bumped when a held weigh-in is saved, to reload the tab.
   const [rev, setRev] = useState(0);
   const tabs: Record<string, string> = mode === "data" ? DATA_TABS : CHART_TABS;
@@ -117,20 +136,36 @@ export default function BodyPage({ path }: { path: string[] }) {
               <BodyweightTab key={rev} mode="charts" />
             </>
           )}
-          {(tab as ChartTab) === "body" &&
-            (part ? (
-              <BodyPartsTab part={part} mode="charts" />
-            ) : (
-              <>
-                <BodyFatTab key={`f${rev}`} mode="charts" />
-                <InBodyTab key={`s${rev}`} mode="charts" />
-                <BodyPartsTab mode="charts" />
-              </>
-            ))}
+          {(tab as ChartTab) === "body" && <BodyCharts part={part} rev={rev} />}
           {(tab as ChartTab) === "recovery" && <RecoveryTab />}
         </>
       )}
     </div>
+  );
+}
+
+/** The Body charts, all over one chosen range. */
+function BodyCharts({ part, rev }: { part?: string; rev: number }) {
+  const [range, setRange] = useSavedRange("body");
+  const [phases, setPhases] = useState<Phase[]>([]);
+  useEffect(() => {
+    api.listPhases().then(setPhases);
+  }, []);
+  return (
+    <>
+      <section className="card">
+        <RangePicker value={range} onChange={setRange} phases={phases} />
+      </section>
+      {part ? (
+        <BodyPartsTab part={part} mode="charts" range={range} />
+      ) : (
+        <>
+          <BodyFatTab key={`f${rev}`} mode="charts" range={range} />
+          <InBodyTab key={`s${rev}`} mode="charts" range={range} />
+          <BodyPartsTab mode="charts" range={range} />
+        </>
+      )}
+    </>
   );
 }
 
@@ -376,7 +411,7 @@ function GoalRate({ rows, unit }: { rows: WeighInRow[]; unit: "kg" | "lb" }) {
 // ---- Body parts --------------------------------------------------------------------------------------
 
 /** Tape measurements: logging them (data) or their charts and how they compare (charts). */
-function BodyPartsTab({ part, mode }: { part?: string; mode: Mode }) {
+function BodyPartsTab({ part, mode, range }: { part?: string; mode: Mode; range?: Range }) {
   const { unit } = usePrefs();
   const inches = unit === "lb";
   const [parts, setParts] = useState<BodyPart[]>([]);
@@ -522,7 +557,7 @@ function BodyPartsTab({ part, mode }: { part?: string; mode: Mode }) {
         <h2 className="section-title">{sel.label}</h2>
         {mine.length < 2 && <p className="muted small">Log two or more under Data & metrics › Body to see a chart.</p>}
         {mine.length > 1 && (
-          <TimeSeriesChart series={partSeries} unit={unitLabel} height={200} title={sel.label} />
+          <TimeSeriesChart series={partSeries} unit={unitLabel} height={200} title={sel.label} range={range} />
         )}
         {pumpedRows.length > 0 && (
           <p className="muted small">
@@ -1197,7 +1232,7 @@ function Stat({ label, value }: { label: string; value: string }) {
 
 /** Body-composition scans from every device: adding and importing them, and the list (data), or
  *  their charts (charts). */
-function InBodyTab({ mode }: { mode: Mode }) {
+function InBodyTab({ mode, range }: { mode: Mode; range?: Range }) {
   const { unit } = usePrefs();
   const [fields, setFields] = useState<InBodyField[]>([]);
   const [scans, setScans] = useState<InBodyScan[]>([]);
@@ -1374,6 +1409,7 @@ function InBodyTab({ mode }: { mode: Mode }) {
             unit={unitLabel2(fieldOf(metric))}
             bands={bandsOf(phases)}
             height={220}
+            range={range}
           />
         </section>
         <Segmental scans={scans} unit={unit} />

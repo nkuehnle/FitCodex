@@ -3,6 +3,7 @@ import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "rea
 import { createPortal } from "react-dom";
 import { ShareButton } from "../share/ShareDialog";
 import { SPAN_MAX, autoSpan, loess, spanMax } from "./loess";
+import { inRange, isoDate, type Range } from "./RangePicker";
 import { useChartTheme, type ChartTheme } from "./theme";
 
 export interface Point {
@@ -88,6 +89,8 @@ export interface TimeSeriesProps {
   title?: string;
   /** Show a Share button (off where the card already shares this chart). */
   share?: boolean;
+  /** Only points in this range are drawn. */
+  range?: Range;
   /** Touch drags move the readout instead of scrolling (full screen). */
   scrub?: boolean;
   /** Told the chart's own smoothing and phase choices, so a share button outside it can match. */
@@ -134,7 +137,11 @@ const DAY = 86_400_000;
 /** Which chart this is, for remembering its smoothing: its title, else its series. */
 const chartKey = (p: TimeSeriesProps) => p.title ?? p.series.map((s) => s.label).join("+");
 
-export function TimeSeriesChart(props: TimeSeriesProps) {
+export function TimeSeriesChart(all: TimeSeriesProps) {
+  const { range, ...rest } = all;
+  const props: TimeSeriesProps = range
+    ? { ...rest, series: rest.series.map((s) => ({ ...s, points: s.points.filter((p) => inRange(isoDate(p.t), range)) })) }
+    : rest;
   const key = chartKey(props);
   const [smoothOn, setSmoothOnState] = useState(() => storedTrend(key));
   const setSmoothOn = (on: boolean) => {
@@ -345,6 +352,23 @@ function FullscreenChart({ onClose, toolbar, render }: { onClose: () => void; to
   const [height, setHeight] = useState(0);
   const [sideways, setSideways] = useState(true);
   const [portrait, setPortrait] = useState(() => window.innerHeight > window.innerWidth);
+  // Android's back button closes the chart rather than leaving the page: opening adds a history
+  // entry, and going back off it closes. Close goes back too, so the entry doesn't linger.
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
+  useEffect(() => {
+    history.pushState({ chartFull: true }, "");
+    let popped = false;
+    const pop = () => {
+      popped = true;
+      closeRef.current();
+    };
+    window.addEventListener("popstate", pop);
+    return () => {
+      window.removeEventListener("popstate", pop);
+      if (!popped && history.state?.chartFull) history.back();
+    };
+  }, []);
   useEffect(() => {
     if (!box.current) return;
     const ro = new ResizeObserver((e) => setHeight(Math.floor(e[0].contentRect.height)));
@@ -545,7 +569,9 @@ export function TimeSeriesSvg(props: TimeSeriesProps & { smooth: { on: boolean; 
 
   function onMove(e: React.PointerEvent<SVGSVGElement>) {
     const rect = svgRef.current!.getBoundingClientRect();
-    const px = ((e.clientX - rect.left) / rect.width) * width;
+    // In the sideways full-screen overlay (turned a quarter clockwise) time runs down the screen.
+    const turned = !!svgRef.current!.closest(".chart-full.sideways");
+    const px = (turned ? (e.clientY - rect.top) / rect.height : (e.clientX - rect.left) / rect.width) * width;
     const t = x.invert(px);
     const rows: { label: string; v: number; color: string }[] = [];
     let nearest: Point | null = null;
