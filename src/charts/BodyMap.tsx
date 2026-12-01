@@ -1,5 +1,6 @@
 import * as d3 from "d3";
 import { useId, useMemo, useState, type ReactNode } from "react";
+import { toUnit } from "../format";
 import { LOAD_RAMP, useChartTheme, type ChartTheme } from "./theme";
 
 // Front/back figures, 200 × 430 each: an athletic 8-heads-tall build drawn on one body outline.
@@ -341,152 +342,245 @@ export function BodyMap(props: BodyMapProps) {
 
 // ---- Lean and fat per segment ------------------------------------------------------------------
 
-/** Two white-to-colour ramps multiplied together (a bivariate map): lean white → blue, fat white →
- *  red, both high → dark plum. `lean` and `fat` are 0–1. */
-export function leanFatColor(lean: number, fat: number): string {
-  const c = (t: number, end: number[]) => end.map((e) => 255 + (e - 255) * Math.max(0, Math.min(1, t)));
-  const a = c(lean, [100, 172, 190]);
-  const b = c(fat, [200, 90, 90]);
-  return d3.rgb(...(a.map((v, i) => (v * b[i]) / 255) as [number, number, number])).formatHex();
-}
-
-/** % of the expected value → 0–1 on the colour ramps: 70% or less is white, 100% the middle, 130% or more the full colour. */
-export const pctToRamp = (pct: number) => Math.max(0, Math.min(1, (pct - 70) / 60));
+/** How far a segment sits from its expected value, in SDs of the usual spread. The scale is fixed
+ *  at ±2.5 SD, so a shade means the same for every segment and every day. */
+export const SD_LIMIT = 2.5;
+export const sdToRamp = (pct: number, sd: number) => Math.max(0, Math.min(1, 0.5 + (pct - 100) / sd / (2 * SD_LIMIT)));
+/** Magma, trimmed so neither end disappears into a black or white page. */
+export const segmentColor = (t: number) => d3.interpolateMagma(0.1 + 0.8 * t);
 
 // Where each segment's colour stops, on the front figure (person's right on the viewer's left):
 // arms from the shoulder line to the armpit, legs below the hip crease; the rest is trunk.
 const ARM_CLIP: Pt[] = [[0, 30], [70, 66], [64.5, 108.5], [62, 160], [56, 270], [0, 270]];
 const LEG_CLIP: Pt[] = [[57, 194], [100, 231], [100, 440], [56, 440]];
 const poly = (pts: Pt[]) => `M${pts.map((p) => p.join(",")).join("L")}Z`;
+// The trunk's own outline, for highlighting it: between the arm and leg cuts.
+const TRUNK_CLIP: Pt[] = [[70, 0], [130, 0], [130, 66], [135.5, 108.5], [138, 160], [143, 194], [100, 231], [57, 194], [62, 160], [64.5, 108.5], [70, 66]];
 const SEGMENT_CLIPS: Record<string, string> = {
   right_arm: poly(ARM_CLIP),
   left_arm: poly(mirror(ARM_CLIP)),
   right_leg: poly(LEG_CLIP),
   left_leg: poly(mirror(LEG_CLIP)),
 };
+// Trunk on the figure; limbs (too narrow for text) beside it.
+const LABEL_AT: Record<string, [x: number, y: number, anchor: "start" | "middle" | "end"]> = {
+  right_arm: [24, 150, "end"],
+  left_arm: [176, 150, "start"],
+  trunk: [100, 150, "middle"],
+  right_leg: [62, 300, "end"],
+  left_leg: [138, 300, "start"],
+};
 
-/** A front figure coloured per segment by lean and fat (each 0–1 via pctToRamp), with a 2D colour key. */
+export interface SegmentReading {
+  /** % of expected */
+  pct: number;
+  /** One SD of the usual spread, in % of expected. */
+  sd: number;
+  kg: number;
+}
+
+export type SegmentView = "lean" | "fat" | "both";
+
+/** Lean and fat together, mixed between four corners in Lab (colour-blind safe: blue and orange
+ *  stay apart for red- and green-blind eyes): lean high is blue, fat high orange, both high dark
+ *  brown, both low pale, both as expected a neutral middle. `lean` and `fat` are 0–1 (the map
+ *  uses three classes: 0, ½, 1). */
+const MIX_CORNERS = { none: "#f4f1ea", lean: "#1f6fd1", fat: "#ef8a2c", both: "#3a2a1f" };
+export function mixColor(lean: number, fat: number): string {
+  const c = (t: number) => Math.max(0, Math.min(1, t));
+  const low = d3.interpolateLab(MIX_CORNERS.none, MIX_CORNERS.lean)(c(lean));
+  const high = d3.interpolateLab(MIX_CORNERS.fat, MIX_CORNERS.both)(c(lean));
+  return d3.color(d3.interpolateLab(low, high)(c(fat)))!.formatHex();
+}
+
+/** A front figure with each segment shaded by how far its lean, fat or both sit from expected:
+ *  one magma scale for a single measure, a blue–orange mix for both. Values are written on
+ *  the trunk and beside the limbs; a key sits underneath. */
 export function SegmentMap({
   segments,
   names,
   theme,
+  view,
+  unit,
   selected,
   onSelect,
+  hideNumbers,
 }: {
-  /** segment id (`trunk`, `left_arm`, …) → lean and fat as % of expected */
-  segments: Record<string, { lean: number; fat: number }>;
+  /** segment id (`trunk`, `left_arm`, …) → its lean and fat readings */
+  segments: Record<string, { lean: SegmentReading; fat: SegmentReading }>;
   names: Record<string, string>;
   theme: ChartTheme;
-  selected?: string;
+  view: SegmentView;
+  unit: "kg" | "lb";
+  /** Segments to outline. */
+  selected?: string[];
   onSelect?: (segment: string) => void;
+  hideNumbers?: boolean;
 }) {
   const id = useId().replace(/:/g, "");
   const dark = theme.mode === "dark";
+  const base = dark ? "#2a2f37" : "#e3e6eb";
+  const outline = toPath(OUTLINE);
+  const pad = 70;
+  const W = 200 + 2 * pad;
+  const both = view === "both";
+  const ramp = (r: SegmentReading) => sdToRamp(r.pct, r.sd);
+  // Both: three classes per measure (below, within or above the usual ±1 SD), so nine colours.
+  const cls = (r: SegmentReading) => ((r.pct - 100) / r.sd < -1 ? 0 : (r.pct - 100) / r.sd > 1 ? 1 : 0.5);
   const fill = (seg: string) => {
     const s = segments[seg];
-    return s ? leanFatColor(pctToRamp(s.lean), pctToRamp(s.fat)) : dark ? "#2a2f37" : "#e3e6eb";
+    if (!s) return base;
+    return both ? mixColor(cls(s.lean), cls(s.fat)) : segmentColor(ramp(s[view]));
+  };
+  const lines = (seg: string): string[] => {
+    const s = segments[seg];
+    if (!s) return [];
+    const m = (r: SegmentReading) => toUnit(r.kg, unit).toFixed(1);
+    return both ? [`lean ${m(s.lean)}`, `fat ${m(s.fat)}`] : [`${m(s[view])} ${unit}`, `${Math.round(s[view].pct)}%`];
   };
   const tip = (seg: string) => {
     const s = segments[seg];
-    return s ? `${names[seg]}: lean ${Math.round(s.lean)}%, fat ${Math.round(s.fat)}% of expected` : names[seg];
+    const m = (r: SegmentReading) => `${toUnit(r.kg, unit).toFixed(1)} ${unit} (${Math.round(r.pct)}% of expected)`;
+    return s ? `${names[seg]}: lean ${m(s.lean)}, fat ${m(s.fat)}` : names[seg];
   };
-  const outline = toPath(OUTLINE);
-  const steps = [0, 0.25, 0.5, 0.75, 1];
-  const cell = 17;
-  const kx = 232;
-  const ky = 150;
-  const keyBottom = ky + steps.length * cell;
+
+  const keyY = 466;
+  const kx = 30;
+  const kw = W - 60;
+  const at = (sd: number) => kx + ((sd + SD_LIMIT) / (2 * SD_LIMIT)) * kw;
+  const stops = d3.range(0, 1.0001, 0.1);
+  const steps = [0, 0.5, 1];
+  const cell = 30;
+  const classNames = ["below", "usual", "above"];
+  const gx = W / 2 - (cell * steps.length) / 2;
+  const H = both ? keyY + cell * steps.length + 34 : keyY + 40;
+  const key = both ? (
+    <g fontSize={11} fill={theme.muted}>
+      {steps.map((f, j) =>
+        steps.map((l, i) => (
+          <rect key={`${i}-${j}`} x={gx + i * cell} y={keyY + (steps.length - 1 - j) * cell} width={cell} height={cell} fill={mixColor(l, f)} />
+        )),
+      )}
+      <rect x={gx + cell} y={keyY + cell} width={cell} height={cell} fill="none" stroke={theme.text} strokeWidth={1.2} />
+      {classNames.map((n, i) => (
+        <g key={n} fontSize={9.5}>
+          <text x={gx + (i + 0.5) * cell} y={keyY + 3 * cell + 12} textAnchor="middle">
+            {n}
+          </text>
+          <text x={gx - 4} y={keyY + (2.5 - i) * cell + 3} textAnchor="end">
+            {n}
+          </text>
+        </g>
+      ))}
+      <text x={gx + 1.5 * cell} y={keyY + 3 * cell + 27} textAnchor="middle" fill={theme.text}>
+        Lean
+      </text>
+      <text transform={`translate(${gx - 40},${keyY + 1.5 * cell}) rotate(-90)`} textAnchor="middle" fill={theme.text}>
+        Fat
+      </text>
+      <text x={gx + 3 * cell + 10} y={keyY + 1.5 * cell - 3}>
+        outlined:
+      </text>
+      <text x={gx + 3 * cell + 10} y={keyY + 1.5 * cell + 11}>
+        both usual
+      </text>
+      {!hideNumbers && (
+        <text x={W - 6} y={keyY + 3 * cell + 27} textAnchor="end">
+          masses in {unit}
+        </text>
+      )}
+    </g>
+  ) : (
+    <g fontSize={11} fill={theme.muted}>
+      <rect x={kx} y={keyY} width={kw} height={12} rx={3} fill={`url(#${id}-ramp)`} />
+      <path d={`M${at(-1)},${keyY - 4} v-4 H${at(1)} v4`} fill="none" stroke={theme.text} strokeWidth={1} />
+      <text x={(at(-1) + at(1)) / 2} y={keyY - 12} textAnchor="middle" fill={theme.text}>
+        usual range
+      </text>
+      <line x1={at(0)} x2={at(0)} y1={keyY - 2} y2={keyY + 14} stroke={theme.text} strokeWidth={1.2} />
+      <text x={kx} y={keyY + 27}>
+        well below
+      </text>
+      <text x={at(0)} y={keyY + 27} textAnchor="middle">
+        expected
+      </text>
+      <text x={kx + kw} y={keyY + 27} textAnchor="end">
+        well above
+      </text>
+    </g>
+  );
+
   return (
-    <svg viewBox="0 0 345 446" width="100%" style={{ display: "block", maxWidth: 420, margin: "0 auto" }} fontFamily="system-ui, sans-serif">
+    <svg viewBox={`0 0 ${W} ${H}`} width="100%" style={{ display: "block", maxWidth: 290, margin: "0 auto" }} fontFamily="system-ui, sans-serif">
       <defs>
         {Object.entries(SEGMENT_CLIPS).map(([seg, d]) => (
           <clipPath key={seg} id={`${id}-${seg}`}>
             <path d={d} />
           </clipPath>
         ))}
-        <mask id={`${id}-trunk`}>
-          <rect width={200} height={446} fill="#fff" />
-          {Object.values(SEGMENT_CLIPS).map((d) => (
-            <path key={d} d={d} fill="#000" />
+        <clipPath id={`${id}-body`}>
+          <path d={outline} />
+        </clipPath>
+        <clipPath id={`${id}-trunk`}>
+          <path d={poly(TRUNK_CLIP)} />
+        </clipPath>
+        <linearGradient id={`${id}-ramp`} x1="0" x2="1" y1="0" y2="0">
+          {stops.map((s) => (
+            <stop key={s} offset={s} stopColor={segmentColor(s)} />
           ))}
-        </mask>
-        <linearGradient id={`${id}-shade`} x1="0" x2="1" y1="0" y2="0">
-          <stop offset="0" stopColor="#000" stopOpacity={0.12} />
-          <stop offset="0.3" stopColor="#000" stopOpacity={0} />
-          <stop offset="0.7" stopColor="#000" stopOpacity={0} />
-          <stop offset="1" stopColor="#000" stopOpacity={0.12} />
         </linearGradient>
       </defs>
-      <g style={{ cursor: onSelect ? "pointer" : undefined }}>
-        <path d={outline} fill={fill("trunk")} onClick={() => onSelect?.("trunk")}>
-          <title>{tip("trunk")}</title>
-        </path>
-        {Object.keys(SEGMENT_CLIPS).map((seg) => (
-          <path key={seg} d={outline} fill={fill(seg)} clipPath={`url(#${id}-${seg})`} onClick={() => onSelect?.(seg)}>
-            <title>{tip(seg)}</title>
+      <g transform={`translate(${pad},0)`}>
+        <g style={{ cursor: onSelect ? "pointer" : undefined }}>
+          <path d={outline} fill={fill("trunk")} onClick={() => onSelect?.("trunk")}>
+            <title>{tip("trunk")}</title>
           </path>
-        ))}
-      </g>
-      <g pointerEvents="none">
-        <path d={outline} fill={`url(#${id}-shade)`} />
-        {selected && (
-          <path
-            d={outline}
-            fill="none"
-            stroke={theme.text}
-            strokeWidth={2.4}
-            strokeLinejoin="round"
-            clipPath={SEGMENT_CLIPS[selected] ? `url(#${id}-${selected})` : undefined}
-            mask={SEGMENT_CLIPS[selected] ? undefined : `url(#${id}-trunk)`}
-          />
-        )}
-        <path d={outline} fill="none" stroke={theme.muted} strokeWidth={0.8} strokeLinejoin="round" />
-        {HEAD_PARTS.map((p, i) => (
-          <path key={i} d={toPath(p)} fill={dark ? "#2a2f37" : "#e3e6eb"} stroke={theme.muted} strokeWidth={0.8} />
-        ))}
-        <path d={HAIR_FRONT} fill={dark ? "#4a5261" : "#aab1bd"} />
-        <g fill="none" stroke="#fff" strokeOpacity={0.7} strokeWidth={0.9} strokeLinecap="round">
-          {DETAIL_FRONT.map((d) => (
-            <path key={d} d={d} />
+          {Object.keys(SEGMENT_CLIPS).map((seg) => (
+            <path key={seg} d={outline} fill={fill(seg)} clipPath={`url(#${id}-${seg})`} onClick={() => onSelect?.(seg)}>
+              <title>{tip(seg)}</title>
+            </path>
           ))}
         </g>
-        <text x={50} y={442} textAnchor="middle" fontSize={12} fill={theme.muted}>
-          R
-        </text>
-        <text x={150} y={442} textAnchor="middle" fontSize={12} fill={theme.muted}>
-          L
-        </text>
+        <g pointerEvents="none">
+          {/* Thin lines where one segment meets the next. */}
+          <g fill="none" stroke={theme.surface} strokeWidth={1.2}>
+            {Object.values(SEGMENT_CLIPS).map((d) => (
+              <path key={d} d={d} clipPath={`url(#${id}-body)`} />
+            ))}
+          </g>
+          {selected?.map((seg) => (
+            <path key={seg} d={outline} fill="none" stroke={theme.text} strokeWidth={3} strokeLinejoin="round" clipPath={`url(#${id}-${seg})`} />
+          ))}
+          <path d={outline} fill="none" stroke={theme.muted} strokeWidth={0.8} strokeLinejoin="round" />
+          {HEAD_PARTS.map((p, i) => (
+            <path key={i} d={toPath(p)} fill={base} stroke={theme.muted} strokeWidth={0.8} />
+          ))}
+          <path d={HAIR_FRONT} fill={dark ? "#4a5261" : "#aab1bd"} />
+          {!hideNumbers &&
+            Object.entries(LABEL_AT).map(([seg, [x, y, anchor]]) => {
+              const ls = lines(seg);
+              const inside = seg === "trunk";
+              const color = inside ? (d3.lab(fill(seg)).l > 60 ? "#1a1a1a" : "#fff") : theme.text;
+              const size = inside ? 11.5 : 12.5;
+              return (
+                <text key={seg} x={x} y={y - ((ls.length - 1) * (size + 2)) / 2} textAnchor={anchor} fontSize={size} fontWeight={600} fill={color}>
+                  {ls.map((t, i) => (
+                    <tspan key={t} x={x} dy={i ? size + 2 : 0} fontWeight={!both && i ? 400 : 600}>
+                      {t}
+                    </tspan>
+                  ))}
+                </text>
+              );
+            })}
+          <text x={40} y={440} textAnchor="middle" fontSize={12} fill={theme.muted}>
+            R
+          </text>
+          <text x={160} y={440} textAnchor="middle" fontSize={12} fill={theme.muted}>
+            L
+          </text>
+        </g>
       </g>
-      {/* Colour key: lean across, fat up. */}
-      <g fontSize={10.5} fill={theme.muted}>
-        <text x={kx} y={ky - 10} fill={theme.text} fontSize={11.5}>
-          Colour key
-        </text>
-        {steps.map((f, j) =>
-          steps.map((l, i) => (
-            <rect key={`${i}-${j}`} x={kx + i * cell} y={keyBottom - (j + 1) * cell} width={cell} height={cell} fill={leanFatColor(l, f)} />
-          )),
-        )}
-        <rect x={kx} y={ky} width={cell * steps.length} height={cell * steps.length} fill="none" stroke={theme.muted} strokeWidth={0.8} />
-        <text x={kx} y={keyBottom + 13}>
-          ≤70%
-        </text>
-        <text x={kx + cell * steps.length} y={keyBottom + 13} textAnchor="end">
-          ≥130%
-        </text>
-        <text x={kx + (cell * steps.length) / 2} y={keyBottom + 27} textAnchor="middle" fill={theme.text}>
-          Lean →
-        </text>
-        <text transform={`translate(${kx - 6},${ky + (cell * steps.length) / 2}) rotate(-90)`} textAnchor="middle" fill={theme.text}>
-          Fat →
-        </text>
-        <text x={kx} y={keyBottom + 50}>
-          Middle = 100%,
-        </text>
-        <text x={kx} y={keyBottom + 63}>
-          the usual amount
-        </text>
-      </g>
+      {key}
     </svg>
   );
 }

@@ -1,16 +1,20 @@
 import { describe, expect, it } from "vitest";
-import { leanFatColor, pctToRamp } from "./BodyMap";
+import { mixColor, sdToRamp } from "./BodyMap";
 
-describe("leanFatColor", () => {
-  it("is white at the low ends, each colour alone, and both mixed darker", () => {
-    expect(leanFatColor(0, 0)).toBe("#ffffff");
-    expect(leanFatColor(1, 0)).toBe("#64acbe");
-    expect(leanFatColor(0, 1)).toBe("#c85a5a");
-    expect(leanFatColor(1, 1)).toBe("#4e3d43");
+describe("sdToRamp", () => {
+  it("puts expected in the middle and ±2.5 SD at the ends", () => {
+    expect(sdToRamp(100, 10)).toBe(0.5);
+    expect(sdToRamp(110, 10)).toBeCloseTo(0.7);
+    expect(sdToRamp(125, 10)).toBe(1);
+    expect(sdToRamp(60, 10)).toBe(0);
   });
-  it("maps 70–130% of expected onto 0–1", () => {
-    expect(pctToRamp(60)).toBe(0);
-    expect(pctToRamp(100)).toBe(0.5);
-    expect(pctToRamp(150)).toBe(1);
+});
+
+describe("mixColor", () => {
+  it("is pale for neither, blue for lean, orange for fat and dark brown for both", () => {
+    expect(mixColor(0, 0)).toBe("#f4f1ea");
+    expect(mixColor(1, 0)).toBe("#1f6fd1");
+    expect(mixColor(0, 1)).toBe("#ef8a2c");
+    expect(mixColor(1, 1)).toBe("#3a2a1f");
   });
 });
