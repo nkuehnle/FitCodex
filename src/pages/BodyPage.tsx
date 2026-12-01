@@ -20,7 +20,7 @@ import {
 } from "../api";
 import { usePrefs } from "../App";
 import { RangePicker, inRange, today, useSavedRange, type Range } from "../charts/RangePicker";
-import { weekAverage } from "../bodyfat";
+import { recentAverage, weekAverage } from "../bodyfat";
 import { expectedSegments, segmentalValues } from "../segmentalBia";
 import { TimeSeriesChart, type Band, type Point, type Series } from "../charts/TimeSeriesChart";
 import { useChartTheme, type ChartTheme } from "../charts/theme";
@@ -560,7 +560,8 @@ function BodyPartsTab({ part, mode, range }: { part?: string; mode: Mode; range?
   // Parts with reference data (CDC): waist, and the upper arm (measured relaxed there).
   const norm = sel.id === "waist" ? "waist_cm" : sel.id === "left_bicep" || sel.id === "right_bicep" ? "arm_cm" : null;
   const normRows = rested.length ? rested : mine;
-  const normValues = normRows.length > 1 ? [normRows[0].value, normRows[normRows.length - 1].value] : normRows.map((r) => r.value);
+  const recentCm = recentAverage(normRows.map((r) => ({ t: parseLocal(r.at), v: r.value })));
+  const normValues = recentCm == null ? [] : [recentCm];
   async function add() {
     const v = Number(entry);
     if (!v) return;
@@ -777,8 +778,9 @@ function BodyweightTab({ mode }: { mode: Mode }) {
   const change = first && last ? last.weight_kg - first.weight_kg : null;
   const weeks = first && last ? Math.max(1, (parseLocal(last.at).getTime() - parseLocal(first.at).getTime()) / (7 * 86400000)) : 1;
   const { who, heightCm, loaded } = useNormProfile();
-  // First weigh-in in the range and the latest (7-day average when there is one).
-  const compareKg = first && last ? (first === last ? [last.weight_kg] : [first.weight_kg, avg7 ?? last.weight_kg]) : [];
+  // A recent average of your weigh-ins (each counts half as much per week older).
+  const recentKg = recentAverage(rows.map((r) => ({ t: parseLocal(r.at), v: r.weight_kg })));
+  const compareKg = recentKg == null ? [] : [recentKg];
 
   async function add() {
     const v = Number(entry);
