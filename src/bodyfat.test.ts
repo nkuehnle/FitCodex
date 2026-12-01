@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { MeasurementRow, WeighInRow } from "./api";
-import { bodyFatSeries, navyBodyFat, relativeFatMass } from "./bodyfat";
+import { bodyFatSeries, navyBodyFat, relativeFatMass, weekAverage, weightSplit } from "./bodyfat";
 
 describe("body fat estimates", () => {
   it("takes the muscle share of lean mass from InBody scans", () => {
@@ -38,5 +38,29 @@ describe("body fat estimates", () => {
     // No scans: muscle is the typical 56 % of lean mass.
     expect(s.muscleShareFromScans).toBe(false);
     expect(s.smmEstimated[0].v).toBeCloseTo(s.leanEstimated[0].v * 0.56, 5);
+  });
+});
+
+describe("weightSplit", () => {
+  const day = (d: number) => new Date(2026, 10, 1 + d);
+  // Four readings a week for five weeks: lean flat at 65 kg ± noise, fat falling 0.5 kg a week.
+  const days = [0, 2, 4, 6, 7, 9, 11, 13, 14, 16, 18, 20, 21, 23, 25, 27, 28, 30, 32, 34];
+  const lean = days.map((d, i) => ({ t: day(d), v: 65 + (i % 2 ? 0.4 : -0.4) }));
+  const fat = days.map((d) => ({ t: day(d), v: 15 - (0.5 * d) / 7 }));
+
+  it("splits the change from 7-day averages at each end", () => {
+    const s = weightSplit(lean, fat)!;
+    expect(s.n).toEqual([4, 4]);
+    expect(s.lean).toBeCloseTo(0, 5); // the day-to-day swing averages out
+    expect(s.fat / s.weeks).toBeCloseTo(-0.5, 2); // within an hour (DST)
+  });
+
+  it("needs two weeks between the ends", () => {
+    expect(weightSplit(lean.slice(0, 6), fat.slice(0, 6))).toBeNull();
+  });
+
+  it("averages the week before a date", () => {
+    expect(weekAverage(fat, { end: day(34) })!.n).toBe(4);
+    expect(weekAverage(fat, { end: day(100) })).toBeNull();
   });
 });
