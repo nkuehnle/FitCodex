@@ -234,7 +234,22 @@ function WhereTheWeightWent({ scans, range, unit }: { scans: InBodyScan[]; range
   const mine = usable.filter((x) => x.source === source && (!range || inRange(x.measured_at_local, range)));
   const pts = (k: string) => mine.map((x) => ({ t: parseLocal(x.measured_at_local), v: x.values[k] }));
   const split = weightSplit(pts("fat_free_mass_kg"), pts("body_fat_mass_kg"));
-  if (!split) return null;
+  if (!usable.length) return null;
+  if (!split) {
+    // The first and last weeks' averages (mid-week) need two weeks between them: ~20 days of readings.
+    const start = mine.length ? parseLocal(mine[0].measured_at_local) : null;
+    const ready = start && new Date(+start + 20 * 86400000);
+    return (
+      <section className="card">
+        <h2 className="section-title">Where the weight went</h2>
+        <p className="muted small">
+          How much of your weight change was fat and how much lean, from the average of the first week's readings and the last week's. It needs
+          readings from one scale spanning about three weeks in the chosen range
+          {ready ? `: with regular weigh-ins it fills in around ${ready.toLocaleDateString(undefined, { month: "short", day: "numeric" })}.` : "; there are none in this range."}
+        </p>
+      </section>
+    );
+  }
   const total = split.lean + split.fat;
   const show = (kg: number) => `${kg > 0 ? "+" : kg < 0 ? "−" : ""}${Math.abs(toUnit(kg, unit)).toFixed(1)} ${unit}`;
   const day = (d: Date) => d.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
