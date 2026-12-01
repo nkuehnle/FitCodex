@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { MeasurementRow, WeighInRow } from "./api";
-import { bodyFatSeries, navyBodyFat, relativeFatMass, weekAverage, weightSplit } from "./bodyfat";
+import { bodyFatSeries, navyBodyFat, recentAverage, relativeFatMass, weekAverage, weightSplit } from "./bodyfat";
 
 describe("body fat estimates", () => {
   it("takes the muscle share of lean mass from InBody scans", () => {
@@ -62,5 +62,16 @@ describe("weightSplit", () => {
   it("averages the week before a date", () => {
     expect(weekAverage(fat, { end: day(34) })!.n).toBe(4);
     expect(weekAverage(fat, { end: day(100) })).toBeNull();
+  });
+});
+
+describe("recentAverage", () => {
+  const at = (d: number, v: number) => ({ t: new Date(2026, 5, 1 + d), v });
+  it("weighs a week-old reading half as much as the latest", () => {
+    expect(recentAverage([at(0, 10), at(7, 20)])).toBeCloseTo((0.5 * 10 + 20) / 1.5, 6);
+  });
+  it("ignores readings more than four half-lives old, and is the latest alone when sparse", () => {
+    expect(recentAverage([at(0, 10), at(60, 20)])).toBe(20);
+    expect(recentAverage([])).toBeNull();
   });
 });

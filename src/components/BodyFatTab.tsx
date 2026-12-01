@@ -3,7 +3,7 @@ import { api, type InBodyScan, type MeasurementRow, type WeighInRow } from "../a
 import { usePrefs } from "../App";
 import { TimeSeriesChart, type Series } from "../charts/TimeSeriesChart";
 import { inRange, type Range } from "../charts/RangePicker";
-import { bodyFatSeries, weightSplit, type Pt, type Sex } from "../bodyfat";
+import { bodyFatSeries, recentAverage, weightSplit, type Pt, type Sex } from "../bodyfat";
 import { parseLocal, toUnit } from "../format";
 import { COMPARE_CHANGED, CompareCard, parseAges, Standing, whoOf } from "./Standing";
 
@@ -137,7 +137,8 @@ export function BodyFatTab({ mode, range }: { mode: "data" | "charts"; range?: R
           ))}
           <p className="muted small">
             Against US adults of your sex and {ages.length ? "chosen age groups" : "age"}, measured by DXA scan. Scale and tape estimates read differently from DXA (often a few
-            points lower body fat), so treat these as a rough guide.
+            points lower body fat), so treat these as a rough guide. Your dot is a recent average of your current scale's readings: each counts
+            half as much for every week older.
           </p>
         </CompareCard>
       )}
@@ -179,25 +180,32 @@ const BONE_SHARE = 0.045;
  */
 function comparisons(scans: InBodyScan[], s: ReturnType<typeof bodyFatSeries>, heightCm: number) {
   const h2 = (heightCm / 100) ** 2;
-  const ends = (xs: number[]) => (xs.length > 1 ? [xs[0], xs[xs.length - 1]] : xs);
   const sorted = [...scans].sort((a, b) => a.measured_at_local.localeCompare(b.measured_at_local));
-  const fromScans = (f: (v: Record<string, number>) => number | null) =>
-    ends(sorted.map((x) => f(x.values)).filter((v): v is number => v != null && v > 0));
+  const recent = (pts: Pt[]) => {
+    const v = recentAverage(pts);
+    return v == null ? [] : [v];
+  };
+  // A recent average of one scale's readings: the latest scale with this value (devices read differently).
+  const fromScans = (f: (v: Record<string, number>) => number | null) => {
+    const withV = sorted.map((x) => ({ x, v: f(x.values) })).filter((o): o is { x: InBodyScan; v: number } => o.v != null && o.v > 0);
+    const source = withV[withV.length - 1]?.x.source;
+    return recent(withV.filter((o) => o.x.source === source).map((o) => ({ t: parseLocal(o.x.measured_at_local), v: o.v })));
+  };
   const index = (v: number) => `${v.toFixed(1)} kg/m²`;
-  const pbf = s.measured.length ? s.measured : s.navy;
-  const fatMass = s.fatMeasured.length ? s.fatMeasured : s.fatEstimated;
   const out = [
     {
       metric: "pbf",
       label: "Body fat",
-      values: ends(pbf.map((p) => p.v)),
+      values: s.measured.length ? fromScans((v) => v.pbf) : recent(s.navy),
       show: (v: number) => `${v.toFixed(1)} %`,
       note: s.measured.length ? "From your scans." : "From your Navy tape estimates.",
     },
     {
       metric: "fmi",
       label: "Fat mass index",
-      values: ends(fatMass.map((p) => p.v / h2)),
+      values: s.fatMeasured.length
+        ? fromScans((v) => (v.body_fat_mass_kg ? v.body_fat_mass_kg / h2 : null))
+        : recent(s.fatEstimated.map((p) => ({ t: p.t, v: p.v / h2 }))),
       show: index,
       note: "Fat mass ÷ height².",
     },

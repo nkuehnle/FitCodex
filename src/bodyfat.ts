@@ -151,3 +151,20 @@ export function weightSplit(lean: Pt[], fat: Pt[]): WeightSplit | null {
   if (weeks < 2) return null;
   return { from: l0.t, to: l1.t, weeks, lean: l1.v - l0.v, fat: f1.v - f0.v, n: [l0.n, l1.n] };
 }
+
+/** Recent average for comparisons: each reading weighs half as much per `halfLifeDays` it is older
+ *  than the latest one, over the last four half-lives. With sparse readings it is about the latest. */
+export function recentAverage(pts: Pt[], halfLifeDays = 7): number | null {
+  if (!pts.length) return null;
+  const latest = Math.max(...pts.map((p) => +p.t));
+  let sum = 0;
+  let weights = 0;
+  for (const p of pts) {
+    const age = (latest - +p.t) / DAY;
+    if (age > 4 * halfLifeDays) continue;
+    const w = 0.5 ** (age / halfLifeDays);
+    sum += w * p.v;
+    weights += w;
+  }
+  return sum / weights;
+}
