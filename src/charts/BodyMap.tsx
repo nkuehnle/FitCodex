@@ -1,5 +1,5 @@
 import * as d3 from "d3";
-import { useMemo, useState, type ReactNode } from "react";
+import { useId, useMemo, useState, type ReactNode } from "react";
 import { LOAD_RAMP, useChartTheme, type ChartTheme } from "./theme";
 
 // Front/back figures, 200 × 430 each: an athletic 8-heads-tall build drawn on one body outline.
@@ -336,5 +336,157 @@ export function BodyMap(props: BodyMapProps) {
         </div>
       )}
     </div>
+  );
+}
+
+// ---- Lean and fat per segment ------------------------------------------------------------------
+
+/** Two white-to-colour ramps multiplied together (a bivariate map): lean white → blue, fat white →
+ *  red, both high → dark plum. `lean` and `fat` are 0–1. */
+export function leanFatColor(lean: number, fat: number): string {
+  const c = (t: number, end: number[]) => end.map((e) => 255 + (e - 255) * Math.max(0, Math.min(1, t)));
+  const a = c(lean, [100, 172, 190]);
+  const b = c(fat, [200, 90, 90]);
+  return d3.rgb(...(a.map((v, i) => (v * b[i]) / 255) as [number, number, number])).formatHex();
+}
+
+/** % of the expected value → 0–1 on the colour ramps: 70% or less is white, 100% the middle, 130% or more the full colour. */
+export const pctToRamp = (pct: number) => Math.max(0, Math.min(1, (pct - 70) / 60));
+
+// Where each segment's colour stops, on the front figure (person's right on the viewer's left):
+// arms from the shoulder line to the armpit, legs below the hip crease; the rest is trunk.
+const ARM_CLIP: Pt[] = [[0, 30], [70, 66], [64.5, 108.5], [62, 160], [56, 270], [0, 270]];
+const LEG_CLIP: Pt[] = [[57, 194], [100, 231], [100, 440], [56, 440]];
+const poly = (pts: Pt[]) => `M${pts.map((p) => p.join(",")).join("L")}Z`;
+const SEGMENT_CLIPS: Record<string, string> = {
+  right_arm: poly(ARM_CLIP),
+  left_arm: poly(mirror(ARM_CLIP)),
+  right_leg: poly(LEG_CLIP),
+  left_leg: poly(mirror(LEG_CLIP)),
+};
+
+/** A front figure coloured per segment by lean and fat (each 0–1 via pctToRamp), with a 2D colour key. */
+export function SegmentMap({
+  segments,
+  names,
+  theme,
+  selected,
+  onSelect,
+}: {
+  /** segment id (`trunk`, `left_arm`, …) → lean and fat as % of expected */
+  segments: Record<string, { lean: number; fat: number }>;
+  names: Record<string, string>;
+  theme: ChartTheme;
+  selected?: string;
+  onSelect?: (segment: string) => void;
+}) {
+  const id = useId().replace(/:/g, "");
+  const dark = theme.mode === "dark";
+  const fill = (seg: string) => {
+    const s = segments[seg];
+    return s ? leanFatColor(pctToRamp(s.lean), pctToRamp(s.fat)) : dark ? "#2a2f37" : "#e3e6eb";
+  };
+  const tip = (seg: string) => {
+    const s = segments[seg];
+    return s ? `${names[seg]}: lean ${Math.round(s.lean)}%, fat ${Math.round(s.fat)}% of expected` : names[seg];
+  };
+  const outline = toPath(OUTLINE);
+  const steps = [0, 0.25, 0.5, 0.75, 1];
+  const cell = 17;
+  const kx = 232;
+  const ky = 150;
+  const keyBottom = ky + steps.length * cell;
+  return (
+    <svg viewBox="0 0 345 446" width="100%" style={{ display: "block", maxWidth: 420, margin: "0 auto" }} fontFamily="system-ui, sans-serif">
+      <defs>
+        {Object.entries(SEGMENT_CLIPS).map(([seg, d]) => (
+          <clipPath key={seg} id={`${id}-${seg}`}>
+            <path d={d} />
+          </clipPath>
+        ))}
+        <mask id={`${id}-trunk`}>
+          <rect width={200} height={446} fill="#fff" />
+          {Object.values(SEGMENT_CLIPS).map((d) => (
+            <path key={d} d={d} fill="#000" />
+          ))}
+        </mask>
+        <linearGradient id={`${id}-shade`} x1="0" x2="1" y1="0" y2="0">
+          <stop offset="0" stopColor="#000" stopOpacity={0.12} />
+          <stop offset="0.3" stopColor="#000" stopOpacity={0} />
+          <stop offset="0.7" stopColor="#000" stopOpacity={0} />
+          <stop offset="1" stopColor="#000" stopOpacity={0.12} />
+        </linearGradient>
+      </defs>
+      <g style={{ cursor: onSelect ? "pointer" : undefined }}>
+        <path d={outline} fill={fill("trunk")} onClick={() => onSelect?.("trunk")}>
+          <title>{tip("trunk")}</title>
+        </path>
+        {Object.keys(SEGMENT_CLIPS).map((seg) => (
+          <path key={seg} d={outline} fill={fill(seg)} clipPath={`url(#${id}-${seg})`} onClick={() => onSelect?.(seg)}>
+            <title>{tip(seg)}</title>
+          </path>
+        ))}
+      </g>
+      <g pointerEvents="none">
+        <path d={outline} fill={`url(#${id}-shade)`} />
+        {selected && (
+          <path
+            d={outline}
+            fill="none"
+            stroke={theme.text}
+            strokeWidth={2.4}
+            strokeLinejoin="round"
+            clipPath={SEGMENT_CLIPS[selected] ? `url(#${id}-${selected})` : undefined}
+            mask={SEGMENT_CLIPS[selected] ? undefined : `url(#${id}-trunk)`}
+          />
+        )}
+        <path d={outline} fill="none" stroke={theme.muted} strokeWidth={0.8} strokeLinejoin="round" />
+        {HEAD_PARTS.map((p, i) => (
+          <path key={i} d={toPath(p)} fill={dark ? "#2a2f37" : "#e3e6eb"} stroke={theme.muted} strokeWidth={0.8} />
+        ))}
+        <path d={HAIR_FRONT} fill={dark ? "#4a5261" : "#aab1bd"} />
+        <g fill="none" stroke="#fff" strokeOpacity={0.7} strokeWidth={0.9} strokeLinecap="round">
+          {DETAIL_FRONT.map((d) => (
+            <path key={d} d={d} />
+          ))}
+        </g>
+        <text x={50} y={442} textAnchor="middle" fontSize={12} fill={theme.muted}>
+          R
+        </text>
+        <text x={150} y={442} textAnchor="middle" fontSize={12} fill={theme.muted}>
+          L
+        </text>
+      </g>
+      {/* Colour key: lean across, fat up. */}
+      <g fontSize={10.5} fill={theme.muted}>
+        <text x={kx} y={ky - 10} fill={theme.text} fontSize={11.5}>
+          Colour key
+        </text>
+        {steps.map((f, j) =>
+          steps.map((l, i) => (
+            <rect key={`${i}-${j}`} x={kx + i * cell} y={keyBottom - (j + 1) * cell} width={cell} height={cell} fill={leanFatColor(l, f)} />
+          )),
+        )}
+        <rect x={kx} y={ky} width={cell * steps.length} height={cell * steps.length} fill="none" stroke={theme.muted} strokeWidth={0.8} />
+        <text x={kx} y={keyBottom + 13}>
+          ≤70%
+        </text>
+        <text x={kx + cell * steps.length} y={keyBottom + 13} textAnchor="end">
+          ≥130%
+        </text>
+        <text x={kx + (cell * steps.length) / 2} y={keyBottom + 27} textAnchor="middle" fill={theme.text}>
+          Lean →
+        </text>
+        <text transform={`translate(${kx - 6},${ky + (cell * steps.length) / 2}) rotate(-90)`} textAnchor="middle" fill={theme.text}>
+          Fat →
+        </text>
+        <text x={kx} y={keyBottom + 50}>
+          Middle = 100%,
+        </text>
+        <text x={kx} y={keyBottom + 63}>
+          the usual amount
+        </text>
+      </g>
+    </svg>
   );
 }
