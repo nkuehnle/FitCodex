@@ -742,13 +742,25 @@ export function TimeSeriesSvg(props: TimeSeriesProps & { smooth: { on: boolean; 
               </g>
             );
           }
+          // A marker on every point: hollow when there's room, small solid dots when dense. Dense
+          // dots sit on a faint line, or they vanish into it.
+          const gap = (width - margin.left - margin.right) / Math.max(1, pts.length - 1);
           if (sm) {
+            // Readings with room between them are hollow markers over the trend (under it they
+            // vanish where the trend passes close); dense ones are faint dots beneath it.
+            // Typical spacing (the median gap), so a tight cluster in a long range counts as dense.
+            const sparse = (d3.median(pts.slice(1).map(([px], i) => px - pts[i][0])) ?? gap) >= 7.5;
+            const dots = pts.map(([px, py], i) =>
+              sparse ? (
+                <circle key={i} cx={px} cy={py} r={3 * fs} fill={theme.surface} stroke={color} strokeWidth={1.5 * fs} />
+              ) : (
+                <circle key={i} cx={px} cy={py} r={2.5 * fs} fill={color} opacity={0.35} />
+              ),
+            );
             return (
               <g key={s.id}>
                 {shade(sm)}
-                {pts.map(([px, py], i) => (
-                  <circle key={i} cx={px} cy={py} r={2.5 * fs} fill={color} opacity={0.22} />
-                ))}
+                {!sparse && dots}
                 <path
                   d={line(s.points.map((p, i) => [x(p.t), y(sm[i])]))!}
                   fill="none"
@@ -757,12 +769,10 @@ export function TimeSeriesSvg(props: TimeSeriesProps & { smooth: { on: boolean; 
                   strokeLinejoin="round"
                   strokeLinecap="round"
                 />
+                {sparse && dots}
               </g>
             );
           }
-          // A marker on every point: hollow when there's room, small solid dots when dense. Dense
-          // dots sit on a faint line, or they vanish into it.
-          const gap = (width - margin.left - margin.right) / Math.max(1, pts.length - 1);
           const r = Math.max(2, Math.min(4, gap / 2.5)) * fs;
           const hollow = r >= 3 * fs;
           return (

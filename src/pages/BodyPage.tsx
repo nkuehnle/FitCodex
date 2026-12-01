@@ -23,7 +23,7 @@ import { RangePicker, inRange, today, useSavedRange, type Range } from "../chart
 import { recentAverage, weekAverage } from "../bodyfat";
 import { expectedSegments, segmentalValues } from "../segmentalBia";
 import { TimeSeriesChart, type Band, type Point, type Series } from "../charts/TimeSeriesChart";
-import { SegmentMap } from "../charts/BodyMap";
+import { SegmentMap, type SegmentView } from "../charts/BodyMap";
 import { useChartTheme, type ChartTheme } from "../charts/theme";
 import { BodyFatTab } from "../components/BodyFatTab";
 import { Modal } from "../components/Modal";
@@ -1621,9 +1621,22 @@ const SEGMENTS: [string, string][] = [
 
 /** Segmental lean and fat mass: per segment a dot for each (the 7-day average), against the usual
  *  range when there is one, with the change since the start of the range; and a trend chart. */
+const SEG_VIEW_KEY = "fitledger.body.segView";
+/** Trend regions: each limb pair together, right first. */
+const REGIONS = {
+  arms: { name: "Arms", segs: ["right_arm", "left_arm"] },
+  trunk: { name: "Trunk", segs: ["trunk"] },
+  legs: { name: "Legs", segs: ["right_leg", "left_leg"] },
+};
+
 function Segmental({ scans, unit, range }: { scans: InBodyScan[]; unit: "kg" | "lb"; range?: Range }) {
   const screen = useChartTheme();
-  const [trendSeg, setTrendSeg] = useState(SEGMENTS[0][0]);
+  const [trendRegion, setTrendRegion] = useState<keyof typeof REGIONS>("arms");
+  const [view, setView] = useState<SegmentView>(() => (localStorage.getItem(SEG_VIEW_KEY) as SegmentView) || "both");
+  const pickView = (v: SegmentView) => {
+    localStorage.setItem(SEG_VIEW_KEY, v);
+    setView(v);
+  };
   // Sex, age and height for estimating lean and fat mass from an 8-electrode scale's impedance.
   const [person, setPerson] = useState<{ female: boolean; age: number; heightCm: number } | null>(null);
   useEffect(() => {
@@ -1741,30 +1754,42 @@ function Segmental({ scans, unit, range }: { scans: InBodyScan[]; unit: "kg" | "
       })}
     </svg>
   );
-  // The figure: each segment coloured by its lean and fat % of expected (needs both).
+  // The figures: each segment shaded by how far its lean and fat sit from expected, in SDs of the
+  // usual range (the band's half-width; 15% when there's no band). Needs both.
   const mapSegs = Object.fromEntries(
     SEGMENTS.flatMap(([seg]) => {
-      const pct = (kind: string) => lines.find((l) => l.seg === seg && l.kind === kind)?.pct;
-      const lean = pct("lean");
-      const fat = pct("fat");
-      return lean != null && fat != null ? [[seg, { lean, fat }]] : [];
+      const reading = (kind: string) => {
+        const l = lines.find((l) => l.seg === seg && l.kind === kind);
+        return l?.pct != null && l.kg != null ? { pct: l.pct, sd: l.band ? (l.band[1] - l.band[0]) / 2 : 15, kg: l.kg } : null;
+      };
+      const lean = reading("lean");
+      const fat = reading("fat");
+      return lean && fat ? [[seg, { lean, fat }]] : [];
     }),
   );
   const n = d3.max(lines, (l) => l.n) ?? 1;
   const date = formatDate(shown[shown.length - 1].measured_at_local);
   const anyDelta = lines.some((l) => l.delta != null);
-  // Trend: lean and fat of one segment; measured and estimated readings are separate lines.
+  // Trend: lean and fat of one region, right and left on the same chart (left a lighter shade);
+  // measured and estimated readings are separate series. When both sides are the same (estimated
+  // fat is split evenly) they're one line.
+  const segsOf = REGIONS[trendRegion].segs;
   const trend: Series[] = KINDS.flatMap((kind) =>
-    [false, true].map((est) => ({
-      id: `${kind}-${est ? "est" : "measured"}`,
-      label: `${kind === "lean" ? "Lean" : "Fat"}${est ? "" : " (scans)"}`,
-      color: kindColor(screen, kind),
-      style: est ? undefined : ("points" as const),
-      points: withData
-        .filter((x) => estimated.has(x) === est && kgOf(x, kind, trendSeg) != null && (!range || inRange(x.measured_at_local, range)))
-        .map((x) => ({ t: parseLocal(x.measured_at_local), v: toUnit(kgOf(x, kind, trendSeg), unit) })),
-    })),
+    [false, true].flatMap((est) => {
+      const series = segsOf.map((seg, i) => ({
+        id: `${kind}-${seg}-${est ? "est" : "measured"}`,
+        label: `${kind === "lean" ? "Lean" : "Fat"}${segsOf.length > 1 ? (i ? " L" : " R") : ""}${est ? "" : " (scans)"}`,
+        color: i ? d3.color(kindColor(screen, kind))!.brighter(0.9).formatHex() : kindColor(screen, kind),
+        style: est ? undefined : ("points" as const),
+        points: withData
+          .filter((x) => estimated.has(x) === est && kgOf(x, kind, seg) != null && (!range || inRange(x.measured_at_local, range)))
+          .map((x) => ({ t: parseLocal(x.measured_at_local), v: toUnit(kgOf(x, kind, seg), unit) })),
+      }));
+      const same = series.length === 2 && series[0].points.length === series[1].points.length && series[0].points.every((p, i) => p.v === series[1].points[i].v);
+      return same ? [{ ...series[0], label: `${kind === "lean" ? "Lean" : "Fat"}, each side${est ? "" : " (scans)"}` }] : series;
+    }),
   ).filter((x) => x.points.length);
+  const regionOf = (seg: string) => (Object.keys(REGIONS) as (keyof typeof REGIONS)[]).find((r) => REGIONS[r].segs.includes(seg))!;
   return (
     <section className="card">
       <div className="title-row">
@@ -1772,7 +1797,16 @@ function Segmental({ scans, unit, range }: { scans: InBodyScan[]; unit: "kg" | "
         <ShareButton icon kind="visual" title="Segmental lean and fat" subtitle={date} render={(theme, _w, _h, hide) => draw(theme, hide)} />
       </div>
       {Object.keys(mapSegs).length > 0 && (
-        <SegmentMap segments={mapSegs} names={Object.fromEntries(SEGMENTS)} theme={screen} selected={trendSeg} onSelect={setTrendSeg} />
+        <>
+          <div className="segmented small">
+            {(["lean", "fat", "both"] as const).map((v) => (
+              <button key={v} className={view === v ? "active" : ""} onClick={() => pickView(v)}>
+                {v === "lean" ? "Lean" : v === "fat" ? "Fat" : "Both"}
+              </button>
+            ))}
+          </div>
+          <SegmentMap segments={mapSegs} names={Object.fromEntries(SEGMENTS)} theme={screen} view={view} unit={unit} selected={segsOf} onSelect={(seg) => setTrendRegion(regionOf(seg))} />
+        </>
       )}
       {draw(screen)}
       <p className="muted small">
@@ -1786,15 +1820,15 @@ function Segmental({ scans, unit, range }: { scans: InBodyScan[]; unit: "kg" | "
       </p>
       <div className="row small">
         <span className="muted">Trend</span>
-        <select className="select inline" aria-label="Segment" value={trendSeg} onChange={(e) => setTrendSeg(e.target.value)}>
-          {SEGMENTS.map(([seg, name]) => (
-            <option key={seg} value={seg}>
+        <select className="select inline" aria-label="Region" value={trendRegion} onChange={(e) => setTrendRegion(e.target.value as keyof typeof REGIONS)}>
+          {Object.entries(REGIONS).map(([r, { name }]) => (
+            <option key={r} value={r}>
               {name}
             </option>
           ))}
         </select>
       </div>
-      <TimeSeriesChart title={`${SEGMENTS.find(([seg]) => seg === trendSeg)![1]}: lean and fat`} series={trend} unit={unit} height={200} range={range} />
+      <TimeSeriesChart title={`${REGIONS[trendRegion].name}: lean and fat`} series={trend} unit={unit} height={200} range={range} />
     </section>
   );
 }
