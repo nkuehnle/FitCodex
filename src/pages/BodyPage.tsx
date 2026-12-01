@@ -20,6 +20,7 @@ import {
 } from "../api";
 import { usePrefs } from "../App";
 import { RangePicker, inRange, today, useSavedRange, type Range } from "../charts/RangePicker";
+import { weekAverage } from "../bodyfat";
 import { expectedSegments, segmentalValues } from "../segmentalBia";
 import { TimeSeriesChart, type Band, type Point, type Series } from "../charts/TimeSeriesChart";
 import { useChartTheme, type ChartTheme } from "../charts/theme";
@@ -431,6 +432,22 @@ function BodyPartsTab({ part, mode, range }: { part?: string; mode: Mode; range?
   const [entry, setEntry] = useState("");
   const [editing, setEditing] = useState<MeasurementRow | null>(null);
   const [workouts, setWorkouts] = useState<[string, number | null, string[]][]>([]);
+  // The body-measurement chart's group, remembered on this device.
+  const [partGroup, setPartGroup] = useState(() => {
+    try {
+      return localStorage.getItem("fitledger.body.partGroup") ?? "";
+    } catch {
+      return "";
+    }
+  });
+  const choosePartGroup = (g: string) => {
+    setPartGroup(g);
+    try {
+      localStorage.setItem("fitledger.body.partGroup", g);
+    } catch {
+      /* storage unavailable */
+    }
+  };
   const load = () => api.measurements().then(setRows);
   useEffect(() => {
     api.bodyParts().then(setParts);
@@ -446,39 +463,45 @@ function BodyPartsTab({ part, mode, range }: { part?: string; mode: Mode; range?
 
   if (!sel && mode === "charts") {
     const color = (i: number) => (i === 0 ? theme.line : theme.categorical[(i - 1) % theme.categorical.length]);
+    const groups = PART_GROUPS.map(([title, ids]) => ({
+      title,
+      parts: ids.map((id) => parts.find((p) => p.id === id)).filter((p): p is BodyPart => !!p && rows.some((r) => r.part === p.id)),
+    })).filter((g) => g.parts.length);
+    if (!groups.length) return null;
+    const group = groups.find((g) => g.title === partGroup) ?? groups[0];
+    const shown = (v: number) => (inches ? v / 2.54 : v);
+    // Each part is a line; readings taken pumped (within 6 h of training it) are its dots.
+    const series: Series[] = group.parts.flatMap((p, i) => {
+      const mine = rows.filter((r) => r.part === p.id);
+      const pt = (r: MeasurementRow) => ({ t: parseLocal(r.at), v: shown(r.value) });
+      const pumpedRows = mine.filter((r) => isPumped(r.at, p.id, workouts));
+      const rested = mine.filter((r) => !isPumped(r.at, p.id, workouts));
+      return [
+        { id: p.id, label: p.label, points: rested.map(pt), color: color(i) },
+        { id: `${p.id}-pumped`, label: `${p.label} (pumped)`, points: pumpedRows.map(pt), color: color(i), style: "points" as const },
+      ].filter((x) => x.points.length);
+    });
     return (
-      <>
-        {PART_GROUPS.map(([title, ids]) => {
-          const group = ids.map((id) => parts.find((p) => p.id === id)).filter((p): p is BodyPart => !!p);
-          const has = group.filter((p) => rows.some((r) => r.part === p.id));
-          if (!has.length) return null;
-          const shown = (v: number) => (inches ? v / 2.54 : v);
-          // Each part is a line; readings taken pumped (within 6 h of training it) are its dots.
-          const series: Series[] = has.flatMap((p, i) => {
-            const mine = rows.filter((r) => r.part === p.id);
-            const pt = (r: MeasurementRow) => ({ t: parseLocal(r.at), v: shown(r.value) });
-            const pumpedRows = mine.filter((r) => isPumped(r.at, p.id, workouts));
-            const rested = mine.filter((r) => !isPumped(r.at, p.id, workouts));
-            return [
-              { id: p.id, label: p.label, points: rested.map(pt), color: color(i) },
-              { id: `${p.id}-pumped`, label: `${p.label} (pumped)`, points: pumpedRows.map(pt), color: color(i), style: "points" as const },
-            ].filter((x) => x.points.length);
-          });
-          return (
-            <section key={title} className="card">
-              <h2 className="section-title">{title}</h2>
-              <TimeSeriesChart series={series} unit={inches ? "in" : "cm"} height={200} title={title} range={range} />
-              <div className="row small">
-                {has.map((p) => (
-                  <a key={p.id} href={`${base}/${p.id}`}>
-                    {p.label} ›
-                  </a>
-                ))}
-              </div>
-            </section>
-          );
-        })}
-      </>
+      <section className="card">
+        <div className="title-row">
+          <h2 className="section-title">Body measurements</h2>
+          <select className="select inline" aria-label="Body parts" value={group.title} onChange={(e) => choosePartGroup(e.target.value)}>
+            {groups.map((g) => (
+              <option key={g.title} value={g.title}>
+                {g.title}
+              </option>
+            ))}
+          </select>
+        </div>
+        <TimeSeriesChart series={series} unit={inches ? "in" : "cm"} height={200} title={group.title} range={range} />
+        <div className="row small">
+          {group.parts.map((p) => (
+            <a key={p.id} href={`${base}/${p.id}`}>
+              {p.label} ›
+            </a>
+          ))}
+        </div>
+      </section>
     );
   }
 
@@ -1593,11 +1616,10 @@ const SEGMENTS: [string, string][] = [
   ["left_leg", "Left leg"],
 ];
 
-/** Segmental lean or fat mass of the latest scan: one bar per segment on a shared scale, with the
- *  normal range when the sheet gives "% of normal", and each segment's change since the first scan. */
+/** Segmental lean and fat mass: per segment a dot for each (the 7-day average), against the usual
+ *  range when there is one, with the change since the start of the range; and a trend chart. */
 function Segmental({ scans, unit, range }: { scans: InBodyScan[]; unit: "kg" | "lb"; range?: Range }) {
   const screen = useChartTheme();
-  const [kind, setKind] = useState<"lean" | "fat">("lean");
   const [trendSeg, setTrendSeg] = useState(SEGMENTS[0][0]);
   // Sex, age and height for estimating lean and fat mass from an 8-electrode scale's impedance.
   const [person, setPerson] = useState<{ female: boolean; age: number; heightCm: number } | null>(null);
@@ -1618,125 +1640,134 @@ function Segmental({ scans, unit, range }: { scans: InBodyScan[]; unit: "kg" | "
     estimated.add(x);
     return x;
   });
-  const kgOf = (x: InBodyScan, seg: string) => x.values[`${kind}_${seg}_kg`];
-  const withData = all.filter((x) => SEGMENTS.some(([seg]) => kgOf(x, seg) != null));
+  const KINDS = ["lean", "fat"] as const;
+  const kgOf = (x: InBodyScan, kind: string, seg: string) => x.values[`${kind}_${seg}_kg`];
+  const withData = all.filter((x) => KINDS.some((k) => SEGMENTS.some(([seg]) => kgOf(x, k, seg) != null)));
   if (!withData.length) return null;
-  const scan = withData[withData.length - 1];
-  // Changes are against the first reading of the same kind (measured or estimated, same device).
-  const first = withData.find((x) => estimated.has(x) === estimated.has(scan) && x.source === scan.source)!;
-  // Estimates are set against the same study's expected value for your sex, age and height.
-  const expected = estimated.has(scan) && person ? expectedSegments(person, kind) : null;
-  const pct = (seg: string) => {
-    if (!expected) return scan.values[`${kind}_${seg}_pct`];
-    const kg = kgOf(scan, seg);
-    return kg == null ? undefined : Math.round((kg / expected.kg[seg]) * 1000) / 10;
-  };
-  // Lean mass on the InBody sheet comes with "% of normal"; otherwise bars show kg.
-  const usePct = SEGMENTS.every(([seg]) => pct(seg) != null);
-  const rows = SEGMENTS.map(([seg, name]) => {
-    const kg = kgOf(scan, seg);
-    const was = first !== scan ? kgOf(first, seg) : undefined;
-    return { seg, name, kg, pct: pct(seg), delta: kg != null && was != null ? kg - was : null };
-  });
-  const values = rows.map((r) => (usePct ? r.pct : r.kg)).filter((v): v is number => v != null);
+  const latest = withData[withData.length - 1];
+  // Readings of the latest one's kind (measured or estimated, same device): methods differ, so
+  // averages and changes never mix them.
+  const same = withData.filter((x) => estimated.has(x) === estimated.has(latest) && x.source === latest.source);
+  const inView = range ? same.filter((x) => inRange(x.measured_at_local, range)) : same;
+  const shown = inView.length ? inView : same;
+  const last = parseLocal(shown[shown.length - 1].measured_at_local);
+  const first = parseLocal(shown[0].measured_at_local);
+  const pts = (key: string) => shown.filter((x) => x.values[key] != null).map((x) => ({ t: parseLocal(x.measured_at_local), v: x.values[key] }));
+  const now = (key: string) => weekAverage(pts(key), { end: last });
+  // A change needs the start week to end before the latest week begins.
+  const then = (key: string) => (+last - +first > 7 * 86400000 ? weekAverage(pts(key), { start: first }) : null);
+  const isEstimate = estimated.has(latest);
+  const lines = SEGMENTS.flatMap(([seg, name]) =>
+    KINDS.map((kind) => {
+      const kg = now(`${kind}_${seg}_kg`);
+      const was = then(`${kind}_${seg}_kg`);
+      const exp = isEstimate && person ? expectedSegments(person, kind) : null;
+      const pct = exp ? (kg ? (kg.v / exp.kg[seg]) * 100 : null) : (now(`${kind}_${seg}_pct`)?.v ?? null);
+      const band: [number, number] | null = exp ? [100 - exp.spread[seg], 100 + exp.spread[seg]] : kind === "lean" && pct != null ? [90, 110] : null;
+      return { seg, name, kind, kg: kg?.v ?? null, n: kg?.n ?? 0, pct, band, delta: kg && was ? kg.v - was.v : null };
+    }),
+  ).filter((l) => l.kg != null);
+  // % of the expected value when every dot has one, else kg.
+  const usePct = lines.every((l) => l.pct != null);
+  const val = (l: (typeof lines)[number]) => (usePct ? l.pct! : l.kg!);
+  const ends = lines.flatMap((l) => [val(l), ...(usePct && l.band ? l.band : [])]);
   const domain: [number, number] = usePct
-    ? [Math.min(60, d3.min(values)! - 10), Math.max(160, d3.max(values)! + 10)]
-    : [0, d3.max(values)! * 1.1];
+    ? [Math.min(60, Math.floor((d3.min(ends)! - 5) / 20) * 20), Math.max(140, Math.ceil((d3.max(ends)! + 5) / 20) * 20)]
+    : [0, d3.max(ends)! * 1.1];
   const W = 340;
-  const labelW = 74;
-  const valueW = 112;
-  const rowH = 30;
-  const top = 20;
+  const labelW = 70;
+  const valueW = 118;
+  const lineH = 17;
+  const gap = 10;
+  const top = 34;
+  const segs = SEGMENTS.filter(([seg]) => lines.some((l) => l.seg === seg));
+  const H = top + segs.length * (2 * lineH + gap);
   const x = d3.scaleLinear(domain, [labelW, W - valueW]);
-  const H = top + rows.length * rowH + 4;
-  const ticks = usePct ? (expected ? [60, 100, 140] : [80, 100, 120, 140]).filter((t) => t > domain[0] && t < domain[1]) : x.ticks(4);
+  const ticks = usePct ? d3.range(domain[0], domain[1] + 1, domain[1] - domain[0] > 100 ? 40 : 20) : x.ticks(4);
   const delta = (d: number | null) => {
-    const shown = d == null ? "0.0" : Math.abs(toUnit(d, unit)).toFixed(1);
-    return shown === "0.0" ? "" : ` (${d! > 0 ? "+" : "−"}${shown})`;
+    const v = d == null ? "0.0" : Math.abs(toUnit(d, unit)).toFixed(1);
+    return v === "0.0" ? "" : ` ${d! > 0 ? "+" : "−"}${v}`;
   };
-  const draw = (theme: ChartTheme, hide = false) => {
-    const fill = kind === "lean" ? theme.categorical[0] : theme.categorical[1];
-    return (
-      <svg viewBox={`0 0 ${W} ${H}`} width="100%" style={{ display: "block", maxWidth: 560 }} fontFamily="system-ui, sans-serif">
-            {expected &&
-              rows.map((r, i) => {
-                const sd = expected.spread[r.seg];
-                return <rect key={r.seg} x={x(100 - sd)} y={top + i * rowH + 3} width={x(100 + sd) - x(100 - sd)} height={rowH - 6} fill={theme.grid} />;
+  const kindColor = (theme: ChartTheme, kind: string) => (kind === "lean" ? theme.categorical[0] : theme.categorical[1]);
+  const draw = (theme: ChartTheme, hide = false) => (
+    <svg viewBox={`0 0 ${W} ${H}`} width="100%" style={{ display: "block", maxWidth: 560 }} fontFamily="system-ui, sans-serif">
+      {KINDS.map((kind, i) => (
+        <g key={kind}>
+          <circle cx={4 + i * 48} cy={7} r={4} fill={kindColor(theme, kind)} />
+          <text x={12 + i * 48} y={10.5} fontSize={10.5} fill={theme.text}>
+            {kind === "lean" ? "Lean" : "Fat"}
+          </text>
+        </g>
+      ))}
+      {ticks.map((t) => (
+        <g key={t}>
+          <line x1={x(t)} x2={x(t)} y1={top - 4} y2={H} stroke={theme.gridStrong} strokeDasharray={usePct && t === 100 ? undefined : "2 3"} />
+          <text x={x(t)} y={top - 8} fontSize={9} fill={theme.muted} textAnchor="middle">
+            {usePct ? `${t}%` : hide ? "" : toUnit(t, unit).toFixed(0)}
+          </text>
+        </g>
+      ))}
+      {segs.map(([seg, name], si) => {
+        const y0 = top + si * (2 * lineH + gap);
+        return (
+          <g key={seg}>
+            <text x={0} y={y0 + lineH + 4} fontSize={11.5} fill={theme.text}>
+              {name}
+            </text>
+            {lines
+              .filter((l) => l.seg === seg)
+              .map((l) => {
+                const y = y0 + (l.kind === "lean" ? 0 : lineH) + lineH / 2;
+                const c = kindColor(theme, l.kind);
+                return (
+                  <g key={l.kind}>
+                    {usePct && l.band && (
+                      <rect x={x(l.band[0])} y={y - 6} width={x(l.band[1]) - x(l.band[0])} height={12} rx={6} fill={c} fillOpacity={0.2} stroke={c} strokeOpacity={0.55} />
+                    )}
+                    <circle cx={x(val(l))} cy={y} r={5} fill={c} stroke={theme.surface} strokeWidth={1.5} />
+                    <text x={W} y={y + 3.5} fontSize={10.5} fill={theme.text} textAnchor="end">
+                      {hide ? "" : `${toUnit(l.kg!, unit).toFixed(1)} ${unit}`}
+                      {!hide && usePct ? ` · ${Math.round(l.pct!)}%` : ""}
+                      {!hide && <tspan fill={theme.muted}>{delta(l.delta)}</tspan>}
+                    </text>
+                  </g>
+                );
               })}
-            {expected && (
-              <text x={x(100)} y={top - 8} fontSize={9} fill={theme.muted} textAnchor="middle">
-                expected
-              </text>
-            )}
-            {usePct && !expected && (
-              <>
-                {/* InBody's normal range for segmental lean mass is about 90–110 % of ideal. */}
-                <rect x={x(90)} y={top - 4} width={x(110) - x(90)} height={H - top} fill={theme.grid} />
-                <text x={(x(90) + x(110)) / 2} y={top - 8} fontSize={9} fill={theme.muted} textAnchor="middle">
-                  normal
-                </text>
-              </>
-            )}
-            {ticks.map((t) => (
-              <g key={t}>
-                <line x1={x(t)} x2={x(t)} y1={top - 4} y2={H} stroke={t === 100 && usePct ? theme.muted : theme.gridStrong} strokeDasharray={t === 100 && usePct ? undefined : "2 3"} />
-                {!(usePct && t === 100) && (
-                  <text x={x(t)} y={top - 8} fontSize={9} fill={theme.muted} textAnchor="middle">
-                    {usePct ? `${t}%` : hide ? "" : toUnit(t, unit).toFixed(0)}
-                  </text>
-                )}
-              </g>
-            ))}
-            {rows.map((r, i) => {
-              const y = top + i * rowH;
-              const v = usePct ? r.pct : r.kg;
-              return (
-                <g key={r.seg}>
-                  <text x={0} y={y + rowH / 2 + 4} fontSize={11.5} fill={theme.text}>
-                    {r.name}
-                  </text>
-                  {v != null && (
-                    <rect x={x(domain[0])} y={y + 7} width={Math.max(2, x(v) - x(domain[0]))} height={rowH - 14} rx={3} fill={fill} />
-                  )}
-                  <text x={W} y={y + rowH / 2 + 4} fontSize={11} fill={theme.text} textAnchor="end">
-                    {hide ? "" : r.kg != null ? `${toUnit(r.kg, unit).toFixed(1)} ${unit}` : "—"}
-                    {!hide && usePct && r.pct != null ? ` · ${r.pct}%` : ""}
-                    {!hide && <tspan fill={theme.muted}>{delta(r.delta)}</tspan>}
-                  </text>
-                </g>
-              );
-            })}
-      </svg>
-    );
-  };
+          </g>
+        );
+      })}
+    </svg>
+  );
+  const n = d3.max(lines, (l) => l.n) ?? 1;
+  const date = formatDate(shown[shown.length - 1].measured_at_local);
+  const anyDelta = lines.some((l) => l.delta != null);
+  // Trend: lean and fat of one segment; measured and estimated readings are separate lines.
+  const trend: Series[] = KINDS.flatMap((kind) =>
+    [false, true].map((est) => ({
+      id: `${kind}-${est ? "est" : "measured"}`,
+      label: `${kind === "lean" ? "Lean" : "Fat"}${est ? "" : " (scans)"}`,
+      color: kindColor(screen, kind),
+      style: est ? undefined : ("points" as const),
+      points: withData
+        .filter((x) => estimated.has(x) === est && kgOf(x, kind, trendSeg) != null && (!range || inRange(x.measured_at_local, range)))
+        .map((x) => ({ t: parseLocal(x.measured_at_local), v: toUnit(kgOf(x, kind, trendSeg), unit) })),
+    })),
+  ).filter((x) => x.points.length);
   return (
     <section className="card">
       <div className="title-row">
-        <h2 className="section-title">Segmental {kind} mass</h2>
-        <ShareButton
-          icon
-          kind="visual"
-          title={`Segmental ${kind} mass`}
-          subtitle={formatDate(scan.measured_at_local)}
-          render={(theme, _w, _h, hide) => draw(theme, hide)}
-        />
-        <div className="segmented small">
-          <button className={kind === "lean" ? "active" : ""} onClick={() => setKind("lean")}>
-            Lean
-          </button>
-          <button className={kind === "fat" ? "active" : ""} onClick={() => setKind("fat")}>
-            Fat
-          </button>
-        </div>
+        <h2 className="section-title">Segmental lean and fat</h2>
+        <ShareButton icon kind="visual" title="Segmental lean and fat" subtitle={date} render={(theme, _w, _h, hide) => draw(theme, hide)} />
       </div>
       {draw(screen)}
       <p className="muted small">
-        {formatDate(scan.measured_at_local)}
-        {first !== scan ? ` · changes in brackets since ${formatDate(first.measured_at_local)}` : ""}
-        {usePct && !expected ? " · bars are % of the ideal for your height (InBody), shaded band is normal" : ""}
-        {estimated.has(scan) &&
-          ` · estimated from your scale's arm, leg and trunk readings (Powell et al. 2020), give or take ${kind === "lean" ? "5–9" : "11–15"}%${kind === "fat" ? "; left and right are split evenly" : ""}`}
-        {expected && " · 100% is the average for your sex, age and height at a healthy weight (BMI 22); shading is the usual range"}
+        {n > 1 ? `Average of ${n} readings in the week to ${date}` : date}
+        {anyDelta ? ` · change since ${formatDate(shown[0].measured_at_local)}` : ""}
+        {isEstimate && " · estimated from your scale's arm, leg and trunk readings (Powell et al. 2020), give or take 5–9% for lean and 11–15% for fat; fat is split evenly left and right"}
+        {usePct &&
+          (isEstimate
+            ? " · 100% is the average for your sex, age and height at a healthy weight (BMI 22); the coloured band is the usual range"
+            : " · % of the ideal for your height (InBody); the band is InBody's normal range for lean")}
       </p>
       <div className="row small">
         <span className="muted">Trend</span>
@@ -1748,23 +1779,7 @@ function Segmental({ scans, unit, range }: { scans: InBodyScan[]; unit: "kg" | "
           ))}
         </select>
       </div>
-      <TimeSeriesChart
-        title={`${SEGMENTS.find(([seg]) => seg === trendSeg)![1]} ${kind} mass`}
-        // Measured and estimated readings are separate lines: they don't join up.
-        series={[
-          { id: "measured", label: "Measured", rows: withData.filter((x) => !estimated.has(x)) },
-          { id: "estimated", label: "Estimated from impedance", rows: withData.filter((x) => estimated.has(x)) },
-        ]
-          .map(({ id, label, rows }) => ({
-            id,
-            label,
-            points: rows.filter((x) => kgOf(x, trendSeg) != null).map((x) => ({ t: parseLocal(x.measured_at_local), v: toUnit(kgOf(x, trendSeg), unit) })),
-          }))
-          .filter((x) => x.points.length > 0)}
-        unit={unit}
-        height={200}
-        range={range}
-      />
+      <TimeSeriesChart title={`${SEGMENTS.find(([seg]) => seg === trendSeg)![1]}: lean and fat`} series={trend} unit={unit} height={200} range={range} />
     </section>
   );
 }

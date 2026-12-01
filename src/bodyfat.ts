@@ -114,3 +114,40 @@ export function bodyFatSeries(
     muscleShareFromScans: shares.length > 0,
   };
 }
+
+const mean = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
+
+/** Readings in the 7 days ending at `end` (or starting at `start`), averaged; null when none. */
+export function weekAverage(pts: Pt[], at: { end: Date } | { start: Date }): { v: number; t: Date; n: number } | null {
+  // Seven days: (end − 7 d, end] or [start, start + 7 d).
+  const inWeek = pts.filter((p) =>
+    "end" in at ? +p.t > +at.end - 7 * DAY && +p.t <= +at.end : +p.t >= +at.start && +p.t < +at.start + 7 * DAY,
+  );
+  return inWeek.length ? { v: mean(inWeek.map((p) => p.v)), t: new Date(mean(inWeek.map((p) => +p.t))), n: inWeek.length } : null;
+}
+
+export interface WeightSplit {
+  from: Date;
+  to: Date;
+  weeks: number;
+  /** kg, end minus start. */
+  lean: number;
+  fat: number;
+  /** Readings averaged at each end. */
+  n: [number, number];
+}
+
+/** How the change in weight divides into lean and fat between the first and the last week of the
+ *  readings given (lean and fat from the same scans, already limited to a range): the 7-day
+ *  average at each end. Null with less than two weeks between the ends. */
+export function weightSplit(lean: Pt[], fat: Pt[]): WeightSplit | null {
+  if (lean.length < 2 || fat.length < 2) return null;
+  const first = lean[0].t;
+  const last = lean[lean.length - 1].t;
+  const [l0, f0] = [weekAverage(lean, { start: first }), weekAverage(fat, { start: first })];
+  const [l1, f1] = [weekAverage(lean, { end: last }), weekAverage(fat, { end: last })];
+  if (!l0 || !f0 || !l1 || !f1) return null;
+  const weeks = (+l1.t - +l0.t) / (7 * DAY);
+  if (weeks < 2) return null;
+  return { from: l0.t, to: l1.t, weeks, lean: l1.v - l0.v, fat: f1.v - f0.v, n: [l0.n, l1.n] };
+}

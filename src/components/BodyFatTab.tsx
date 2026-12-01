@@ -2,9 +2,9 @@ import { useEffect, useMemo, useState } from "react";
 import { api, type InBodyScan, type MeasurementRow, type WeighInRow } from "../api";
 import { usePrefs } from "../App";
 import { TimeSeriesChart, type Series } from "../charts/TimeSeriesChart";
-import type { Range } from "../charts/RangePicker";
-import { bodyFatSeries, type Pt, type Sex } from "../bodyfat";
-import { toUnit } from "../format";
+import { inRange, type Range } from "../charts/RangePicker";
+import { bodyFatSeries, weightSplit, type Pt, type Sex } from "../bodyfat";
+import { parseLocal, toUnit } from "../format";
 import { COMPARE_CHANGED, CompareCard, parseAges, Standing, whoOf } from "./Standing";
 
 const CM_PER_IN = 2.54;
@@ -158,6 +158,7 @@ export function BodyFatTab({ mode, range }: { mode: "data" | "charts"; range?: R
           <TimeSeriesChart series={fatMass} unit={unit} height={220} yFormat={axis} title="Fat mass" range={range} />
         </section>
       )}
+      <WhereTheWeightWent scans={data!.scans} range={range} unit={unit} />
       <p className="muted small">
         Estimates use your weight at each tape measurement: lean = weight × (1 − body fat %), fat = weight × body fat %, and
         muscle = lean × {Math.round(s.muscleShare * 100)} %
@@ -223,4 +224,50 @@ function comparisons(scans: InBodyScan[], s: ReturnType<typeof bodyFatSeries>, h
     },
   ];
   return out.filter((c) => c.values.length > 0);
+}
+
+/** Over the chosen range, how the change in weight divided into fat and lean: 7-day averages of the
+ *  latest scale's readings at each end (one device only, as devices read differently). */
+function WhereTheWeightWent({ scans, range, unit }: { scans: InBodyScan[]; range?: Range; unit: "kg" | "lb" }) {
+  const usable = scans.filter((x) => x.values.fat_free_mass_kg != null && x.values.body_fat_mass_kg != null);
+  const source = usable[usable.length - 1]?.source;
+  const mine = usable.filter((x) => x.source === source && (!range || inRange(x.measured_at_local, range)));
+  const pts = (k: string) => mine.map((x) => ({ t: parseLocal(x.measured_at_local), v: x.values[k] }));
+  const split = weightSplit(pts("fat_free_mass_kg"), pts("body_fat_mass_kg"));
+  if (!split) return null;
+  const total = split.lean + split.fat;
+  const show = (kg: number) => `${kg > 0 ? "+" : kg < 0 ? "−" : ""}${Math.abs(toUnit(kg, unit)).toFixed(1)} ${unit}`;
+  const day = (d: Date) => d.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+  const perWeek = (kg: number) => `${show(kg / split.weeks)}/wk`;
+  const steady = Math.abs(total) < 0.5;
+  const sameWay = Math.sign(split.fat) === Math.sign(split.lean);
+  const summary = steady
+    ? "Weight about steady."
+    : sameWay
+      ? `${Math.round((split.fat / total) * 100)}% of the ${total < 0 ? "loss" : "gain"} was fat.`
+      : `Fat ${split.fat < 0 ? "down" : "up"}, lean ${split.lean < 0 ? "down" : "up"}.`;
+  return (
+    <section className="card">
+      <h2 className="section-title">Where the weight went</h2>
+      <div className="stats-row compact">
+        {[
+          ["Weight", total],
+          ["Fat", split.fat],
+          ["Lean", split.lean],
+        ].map(([label, kg]) => (
+          <div key={label as string} className="stat">
+            <div className="stat-value">{show(kg as number)}</div>
+            <div className="stat-label">
+              {label} · {perWeek(kg as number)}
+            </div>
+          </div>
+        ))}
+      </div>
+      <p>{summary}</p>
+      <p className="muted small">
+        From {day(split.from)} to {day(split.to)}, comparing the average of the first week's
+        readings ({split.n[0]}) with the last week's ({split.n[1]}), so day-to-day water swings mostly cancel. Pick a cut or gain goal above to see that phase.
+      </p>
+    </section>
+  );
 }
