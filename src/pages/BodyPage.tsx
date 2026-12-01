@@ -23,6 +23,7 @@ import { RangePicker, inRange, today, useSavedRange, type Range } from "../chart
 import { recentAverage, weekAverage } from "../bodyfat";
 import { expectedSegments, segmentalValues } from "../segmentalBia";
 import { TimeSeriesChart, type Band, type Point, type Series } from "../charts/TimeSeriesChart";
+import { SegmentMap } from "../charts/BodyMap";
 import { useChartTheme, type ChartTheme } from "../charts/theme";
 import { BodyFatTab } from "../components/BodyFatTab";
 import { Modal } from "../components/Modal";
@@ -1740,6 +1741,15 @@ function Segmental({ scans, unit, range }: { scans: InBodyScan[]; unit: "kg" | "
       })}
     </svg>
   );
+  // The figure: each segment coloured by its lean and fat % of expected (needs both).
+  const mapSegs = Object.fromEntries(
+    SEGMENTS.flatMap(([seg]) => {
+      const pct = (kind: string) => lines.find((l) => l.seg === seg && l.kind === kind)?.pct;
+      const lean = pct("lean");
+      const fat = pct("fat");
+      return lean != null && fat != null ? [[seg, { lean, fat }]] : [];
+    }),
+  );
   const n = d3.max(lines, (l) => l.n) ?? 1;
   const date = formatDate(shown[shown.length - 1].measured_at_local);
   const anyDelta = lines.some((l) => l.delta != null);
@@ -1761,6 +1771,9 @@ function Segmental({ scans, unit, range }: { scans: InBodyScan[]; unit: "kg" | "
         <h2 className="section-title">Segmental lean and fat</h2>
         <ShareButton icon kind="visual" title="Segmental lean and fat" subtitle={date} render={(theme, _w, _h, hide) => draw(theme, hide)} />
       </div>
+      {Object.keys(mapSegs).length > 0 && (
+        <SegmentMap segments={mapSegs} names={Object.fromEntries(SEGMENTS)} theme={screen} selected={trendSeg} onSelect={setTrendSeg} />
+      )}
       {draw(screen)}
       <p className="muted small">
         {n > 1 ? `Average of ${n} readings in the week to ${date}` : date}
