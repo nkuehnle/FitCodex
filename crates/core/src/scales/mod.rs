@@ -5,7 +5,6 @@
 //! so supporting another app's screenshots, CSV headers or Health Connect package is configuration,
 //! not code. See `data/scales/README.md` for the format.
 
-pub mod bia;
 pub mod qn;
 
 use std::collections::BTreeMap;

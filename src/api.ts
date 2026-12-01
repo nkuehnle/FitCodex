@@ -615,19 +615,6 @@ export interface ScaleProfile {
   builtin: boolean;
 }
 
-export interface BiaEstimate {
-  r20: number | null;
-  r100: number | null;
-  r50: number;
-  r50_interpolated: boolean;
-  ratio_100_20: number | null;
-  impedance_index: number;
-  ffm_kg: number;
-  fat_pct: number;
-  tbw_l: number;
-  method: string;
-}
-
 export interface ScaleDevice {
   address: string;
   name: string;
@@ -1034,7 +1021,6 @@ export const api = {
   resolvePendingWeighIn: (id: number, mine: boolean) => invoke<void>("resolve_pending_weigh_in", { id, mine }),
   /** Why a weigh-in might not be yours (far from your recent weight), or null. */
   weighInDoubt: (at: string, weightKg: number) => invoke<string | null>("weigh_in_doubt", { at, weightKg }),
-  biaEstimate: (values: Record<string, number>) => invoke<BiaEstimate | null>("bia_estimate", { values }),
   /** On-device OCR of a scale app screenshot with a profile's labels; masses in kg. */
   readBodyCompScreenshot: (data: string, profile: string, massUnit: "kg" | "lb") =>
     invoke<{ measured_at: string | null; values: Record<string, number>; doubtful: string[]; text: string[] }>(

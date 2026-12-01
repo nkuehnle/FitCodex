@@ -8,9 +8,6 @@ import { toUnit } from "../format";
 import { COMPARE_CHANGED, CompareCard, parseAges, Standing, whoOf } from "./Standing";
 
 const CM_PER_IN = 2.54;
-const signed = (v: number, digits = 1) => `${v > 0 ? "+" : v < 0 ? "−" : "±"}${Math.abs(v).toFixed(digits)}`;
-
-const short = (t: Date) => t.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
 const axis = (v: number) => String(Number(v.toFixed(1)));
 
 /** Your profile (sex, height, birth year: "data"), or body fat % (scans, Navy and RFM estimates)
@@ -78,25 +75,6 @@ export function BodyFatTab({ mode, range }: { mode: "data" | "charts"; range?: R
     { id: "bfm", label: "Fat mass (scans)", points: kg(s.fatMeasured) },
     { id: "bfm-est", label: "Fat mass (estimate)", points: kg(s.fatEstimated) },
   ]);
-  // Latest reading of each kind, and its change over that source's own dates (scans and tape
-  // estimates rarely overlap).
-  const rows = [
-    { label: "Lean mass", inbody: s.leanMeasured, est: s.leanEstimated },
-    { label: "Skeletal muscle", inbody: s.smm, est: s.smmEstimated },
-    { label: "Fat mass", inbody: s.fatMeasured, est: s.fatEstimated },
-  ].filter((r) => r.inbody.length || r.est.length);
-  const cell = (pts: Pt[]) =>
-    pts.length ? (
-      <>
-        <strong>
-          {toUnit(pts[pts.length - 1].v, unit).toFixed(1)} {unit}
-        </strong>
-        {pts.length >= 2 && <span className="muted"> ({signed(toUnit(pts[pts.length - 1].v - pts[0].v, unit))} since {short(pts[0].t)})</span>}
-        <div className="muted">{short(pts[pts.length - 1].t)}</div>
-      </>
-    ) : (
-      <span className="muted">—</span>
-    );
   const needsProfile = !sex || !heightCm;
   const who = whoOf(sex, /^(19|20)\d\d$/.test(birthYear) ? birthYear : null, null, ages);
   const compare = who && heightCm ? comparisons(data!.scans, s, heightCm) : [];
@@ -165,29 +143,6 @@ export function BodyFatTab({ mode, range }: { mode: "data" | "charts"; range?: R
       )}
       {!who && (s.measured.length > 0 || s.navy.length > 0) && (
         <p className="muted small">Set sex, height and birth year under Data & metrics › Body to see how you compare with other adults.</p>
-      )}
-      {rows.length > 0 && (
-        <section className="card">
-          <h2 className="section-title">Muscle and fat</h2>
-          <table className="table small">
-            <thead>
-              <tr>
-                <th />
-                <th>Scans</th>
-                <th>Estimate</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((r) => (
-                <tr key={r.label}>
-                  <td>{r.label}</td>
-                  <td>{cell(r.inbody)}</td>
-                  <td>{cell(r.est)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </section>
       )}
       <section className="card">
         <h2 className="section-title">Lean and muscle mass</h2>
