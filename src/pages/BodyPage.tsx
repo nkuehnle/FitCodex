@@ -20,6 +20,7 @@ import {
 } from "../api";
 import { usePrefs } from "../App";
 import { RangePicker, inRange, today, useSavedRange, type Range } from "../charts/RangePicker";
+import { segmentalLeanValues } from "../segmentalBia";
 import { TimeSeriesChart, type Band, type Point, type Series } from "../charts/TimeSeriesChart";
 import { useChartTheme, type ChartTheme } from "../charts/theme";
 import { BodyFatTab } from "../components/BodyFatTab";
@@ -1549,11 +1550,31 @@ const SEGMENTS: [string, string][] = [
 function Segmental({ scans, unit }: { scans: InBodyScan[]; unit: "kg" | "lb" }) {
   const screen = useChartTheme();
   const [kind, setKind] = useState<"lean" | "fat">("lean");
+  // Sex, age and height for estimating lean mass from an 8-electrode scale's impedance.
+  const [person, setPerson] = useState<{ female: boolean; age: number; heightCm: number } | null>(null);
+  useEffect(() => {
+    Promise.all(["sex", "birth_year", "height_cm"].map((k) => api.getSetting(k))).then(([sex, year, height]) => {
+      const age = new Date().getFullYear() - Number(year);
+      if ((sex === "male" || sex === "female") && Number(height) > 0 && age > 0 && age < 120)
+        setPerson({ female: sex === "female", age, heightCm: Number(height) });
+    });
+  }, []);
+  // Scans without measured segment values but with every segment's impedance get estimated lean.
+  const estimated = new Set<InBodyScan>();
+  const all = scans.map((s) => {
+    if (!person || SEGMENTS.some(([seg]) => s.values[`lean_${seg}_kg`] != null)) return s;
+    const lean = segmentalLeanValues(s.values, person);
+    if (!lean) return s;
+    const x = { ...s, values: { ...s.values, ...lean } };
+    estimated.add(x);
+    return x;
+  });
   const kgOf = (x: InBodyScan, seg: string) => x.values[`${kind}_${seg}_kg`];
-  const withData = scans.filter((x) => SEGMENTS.some(([seg]) => kgOf(x, seg) != null));
+  const withData = all.filter((x) => SEGMENTS.some(([seg]) => kgOf(x, seg) != null));
   if (!withData.length) return null;
   const scan = withData[withData.length - 1];
-  const first = withData[0];
+  // Changes are against the first reading of the same kind (measured or estimated, same device).
+  const first = withData.find((x) => estimated.has(x) === estimated.has(scan) && x.source === scan.source)!;
   const pct = (seg: string) => scan.values[`${kind}_${seg}_pct`];
   // Lean mass on the InBody sheet comes with "% of normal"; otherwise bars show kg.
   const usePct = SEGMENTS.every(([seg]) => pct(seg) != null);
@@ -1645,6 +1666,8 @@ function Segmental({ scans, unit }: { scans: InBodyScan[]; unit: "kg" | "lb" }) 
         {formatDate(scan.measured_at_local)}
         {first !== scan ? ` · changes in brackets since ${formatDate(first.measured_at_local)}` : ""}
         {usePct ? " · bars are % of the ideal for your height (InBody), shaded band is normal" : ""}
+        {estimated.has(scan) &&
+          " · estimated from the scale's impedance in each arm, leg and the trunk, with published equations checked against DXA scans (Powell et al. 2020); expect roughly ±6–9% per segment"}
       </p>
     </section>
   );
