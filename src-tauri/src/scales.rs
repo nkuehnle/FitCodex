@@ -14,7 +14,6 @@ use std::time::Instant;
 use chrono::{Datelike, Local, TimeZone};
 use fitledger_core::body::{InBodyScan, MergeOutcome, INBODY_FIELDS};
 use fitledger_core::db::Db;
-use fitledger_core::scales::bia::BiaEstimate;
 use fitledger_core::scales::qn::{self, QnConfig, QnReading, QnSession};
 use fitledger_core::scales::ScaleProfile;
 use serde::Serialize;
@@ -103,15 +102,6 @@ fn person(db: &Db) -> fitledger_core::Result<Person> {
         female: db.setting("sex")?.as_deref() == Some("female"),
         age: year.map(|y| (Local::now().year() - y).clamp(1, 120) as u8),
         height_cm: db.setting("height_cm")?.and_then(|h| h.parse().ok()),
-    })
-}
-
-/// Open (Sun 2003) estimate from a scan's raw impedance, with the profile's sex and height.
-#[tauri::command]
-pub fn bia_estimate(state: State<AppState>, values: BTreeMap<String, f64>) -> CmdResult<Option<BiaEstimate>> {
-    with(&state, |db| {
-        let p = person(db)?;
-        Ok(p.height_cm.and_then(|h| fitledger_core::scales::bia::estimate(&values, h, p.female)))
     })
 }
 

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { api, type BiaEstimate, type InBodyField, type InBodyScan, type PendingWeighIn, type ScaleDevice, type ScaleProfile } from "../api";
+import { api, type InBodyField, type InBodyScan, type PendingWeighIn, type ScaleDevice, type ScaleProfile } from "../api";
 import { usePrefs } from "../App";
 import { formatDate, formatTime, toUnit } from "../format";
 import { IS_ANDROID, saveOrShareText } from "../platform";
@@ -721,78 +721,6 @@ export function ScaleProfilesModal({
       {msg && <p className="success small">{msg}</p>}
       {error && <p className="error">{error}</p>}
     </Modal>
-  );
-}
-
-// ---- Raw impedance --------------------------------------------------------------------------------
-
-const SEGS: [string, string][] = [
-  ["right_arm", "Right arm"],
-  ["left_arm", "Left arm"],
-  ["trunk", "Trunk"],
-  ["right_leg", "Right leg"],
-  ["left_leg", "Left leg"],
-];
-
-/** The latest scan with raw impedance: each segment at 20 and 100 kHz, and an open (published
- *  equation) estimate to set beside the device's own numbers. */
-export function ImpedanceCard({ scans, profiles, unit }: { scans: InBodyScan[]; profiles: ScaleProfile[]; unit: "kg" | "lb" }) {
-  const scan = [...scans].reverse().find((s) => Object.keys(s.values).some((k) => k.startsWith("imp") && k.endsWith("_ohm")));
-  const [est, setEst] = useState<BiaEstimate | null>(null);
-  useEffect(() => {
-    setEst(null);
-    if (scan) api.biaEstimate(scan.values).then(setEst);
-  }, [scan?.id]);
-  if (!scan) return null;
-  const v = (seg: string, f: string) => scan.values[`imp_${seg}_${f}_ohm`];
-  const segmental = SEGS.some(([s]) => v(s, "20k") != null);
-  return (
-    <section className="card">
-      <div className="section-label">Raw impedance</div>
-      <p className="muted small">
-        {sourceName(profiles, scan.source)} · {formatDate(scan.measured_at_local)}
-      </p>
-      {segmental ? (
-        <table className="sets small">
-          <thead>
-            <tr>
-              <th></th>
-              <th>20 kHz</th>
-              <th>100 kHz</th>
-            </tr>
-          </thead>
-          <tbody>
-            {SEGS.map(([s, label]) => (
-              <tr key={s}>
-                <td>{label}</td>
-                <td>{v(s, "20k") != null ? `${v(s, "20k")} Ω` : "—"}</td>
-                <td>{v(s, "100k") != null ? `${v(s, "100k")} Ω` : "—"}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      ) : (
-        <p className="small">Whole body: {scan.values.impedance_ohm} Ω</p>
-      )}
-      {est ? (
-        <>
-          <p className="small">
-            Open estimate ({est.method}, from {est.r50_interpolated ? "a 50 kHz value interpolated between 20 and 100 kHz" : "the measured resistance"}
-            , right side hand to foot, R50 {est.r50} Ω): fat-free mass {toUnit(est.ffm_kg, unit).toFixed(1)} {unit}, body fat {est.fat_pct}%,
-            total body water {est.tbw_l} L
-            {scan.values.pbf != null && ` (the scale says ${scan.values.pbf}% fat)`}.
-          </p>
-          {est.ratio_100_20 != null && (
-            <p className="muted small">
-              100/20 kHz resistance ratio {est.ratio_100_20}: lower means relatively more water inside cells. Compare it with itself over
-              time, same time of day and hydration.
-            </p>
-          )}
-        </>
-      ) : (
-        <p className="muted small">Set your sex and height above for an open estimate from these numbers.</p>
-      )}
-    </section>
   );
 }
 

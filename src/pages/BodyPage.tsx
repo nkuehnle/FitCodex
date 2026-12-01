@@ -20,7 +20,7 @@ import {
 } from "../api";
 import { usePrefs } from "../App";
 import { RangePicker, inRange, today, useSavedRange, type Range } from "../charts/RangePicker";
-import { segmentalLeanValues } from "../segmentalBia";
+import { expectedSegments, segmentalValues } from "../segmentalBia";
 import { TimeSeriesChart, type Band, type Point, type Series } from "../charts/TimeSeriesChart";
 import { useChartTheme, type ChartTheme } from "../charts/theme";
 import { BodyFatTab } from "../components/BodyFatTab";
@@ -31,7 +31,7 @@ import { formatDate, formatTime, nowLocal, parseLocal, toUnit } from "../format"
 import { GOAL_TEXT, goalStatus, type GoalInfo } from "../goal";
 import { PhaseSplitCard } from "../components/PhaseSplitCard";
 import { IS_ANDROID, fileToBase64 } from "../platform";
-import { ImpedanceCard, PendingWeighIns, QuickScaleButton, showValue, sourceName } from "../components/ScaleTools";
+import { PendingWeighIns, QuickScaleButton, showValue, sourceName } from "../components/ScaleTools";
 import { RecoveryLine, RecoveryTab } from "../components/RecoveryTab";
 import { isPumped, pumpRatio } from "../pump";
 
@@ -412,6 +412,17 @@ function GoalRate({ rows, unit }: { rows: WeighInRow[]; unit: "kg" | "lb" }) {
 // ---- Body parts --------------------------------------------------------------------------------------
 
 /** Tape measurements: logging them (data) or their charts and how they compare (charts). */
+/** Body parts charted together: the same part on both sides, or neighbours of a similar size. */
+const PART_GROUPS: [string, string[]][] = [
+  ["Neck", ["neck"]],
+  ["Shoulders & chest", ["shoulders", "chest"]],
+  ["Biceps", ["left_bicep", "right_bicep"]],
+  ["Forearms", ["left_forearm", "right_forearm"]],
+  ["Waist & hips", ["upper_abs", "waist", "lower_abs", "hips"]],
+  ["Thighs", ["left_thigh", "right_thigh"]],
+  ["Calves", ["left_calf", "right_calf"]],
+];
+
 function BodyPartsTab({ part, mode, range }: { part?: string; mode: Mode; range?: Range }) {
   const { unit } = usePrefs();
   const inches = unit === "lb";
@@ -433,10 +444,48 @@ function BodyPartsTab({ part, mode, range }: { part?: string; mode: Mode; range?
   const theme = useChartTheme();
   const base = mode === "data" ? "#/body/data/body" : "#/body/charts/body";
 
+  if (!sel && mode === "charts") {
+    const color = (i: number) => (i === 0 ? theme.line : theme.categorical[(i - 1) % theme.categorical.length]);
+    return (
+      <>
+        {PART_GROUPS.map(([title, ids]) => {
+          const group = ids.map((id) => parts.find((p) => p.id === id)).filter((p): p is BodyPart => !!p);
+          const has = group.filter((p) => rows.some((r) => r.part === p.id));
+          if (!has.length) return null;
+          const shown = (v: number) => (inches ? v / 2.54 : v);
+          // Each part is a line; readings taken pumped (within 6 h of training it) are its dots.
+          const series: Series[] = has.flatMap((p, i) => {
+            const mine = rows.filter((r) => r.part === p.id);
+            const pt = (r: MeasurementRow) => ({ t: parseLocal(r.at), v: shown(r.value) });
+            const pumpedRows = mine.filter((r) => isPumped(r.at, p.id, workouts));
+            const rested = mine.filter((r) => !isPumped(r.at, p.id, workouts));
+            return [
+              { id: p.id, label: p.label, points: rested.map(pt), color: color(i) },
+              { id: `${p.id}-pumped`, label: `${p.label} (pumped)`, points: pumpedRows.map(pt), color: color(i), style: "points" as const },
+            ].filter((x) => x.points.length);
+          });
+          return (
+            <section key={title} className="card">
+              <h2 className="section-title">{title}</h2>
+              <TimeSeriesChart series={series} unit={inches ? "in" : "cm"} height={200} title={title} range={range} />
+              <div className="row small">
+                {has.map((p) => (
+                  <a key={p.id} href={`${base}/${p.id}`}>
+                    {p.label} ›
+                  </a>
+                ))}
+              </div>
+            </section>
+          );
+        })}
+      </>
+    );
+  }
+
   if (!sel)
     return (
       <section className="card">
-        <h2 className="section-title">{mode === "data" ? "Body measurements" : "Body parts"}</h2>
+        <h2 className="section-title">Body measurements</h2>
         {parts.map((p) => {
           const mine = rows.filter((r) => r.part === p.id);
           const last = mine[mine.length - 1];
@@ -1413,8 +1462,7 @@ function InBodyTab({ mode, range }: { mode: Mode; range?: Range }) {
             range={range}
           />
         </section>
-        <Segmental scans={scans} unit={unit} />
-        <ImpedanceCard scans={scans} profiles={profiles} unit={unit} />
+        <Segmental scans={scans} unit={unit} range={range} />
       </>
     );
 
@@ -1547,10 +1595,11 @@ const SEGMENTS: [string, string][] = [
 
 /** Segmental lean or fat mass of the latest scan: one bar per segment on a shared scale, with the
  *  normal range when the sheet gives "% of normal", and each segment's change since the first scan. */
-function Segmental({ scans, unit }: { scans: InBodyScan[]; unit: "kg" | "lb" }) {
+function Segmental({ scans, unit, range }: { scans: InBodyScan[]; unit: "kg" | "lb"; range?: Range }) {
   const screen = useChartTheme();
   const [kind, setKind] = useState<"lean" | "fat">("lean");
-  // Sex, age and height for estimating lean mass from an 8-electrode scale's impedance.
+  const [trendSeg, setTrendSeg] = useState(SEGMENTS[0][0]);
+  // Sex, age and height for estimating lean and fat mass from an 8-electrode scale's impedance.
   const [person, setPerson] = useState<{ female: boolean; age: number; heightCm: number } | null>(null);
   useEffect(() => {
     Promise.all(["sex", "birth_year", "height_cm"].map((k) => api.getSetting(k))).then(([sex, year, height]) => {
@@ -1559,13 +1608,13 @@ function Segmental({ scans, unit }: { scans: InBodyScan[]; unit: "kg" | "lb" }) 
         setPerson({ female: sex === "female", age, heightCm: Number(height) });
     });
   }, []);
-  // Scans without measured segment values but with every segment's impedance get estimated lean.
+  // Scans without measured segment values but with every segment's impedance get estimates.
   const estimated = new Set<InBodyScan>();
   const all = scans.map((s) => {
-    if (!person || SEGMENTS.some(([seg]) => s.values[`lean_${seg}_kg`] != null)) return s;
-    const lean = segmentalLeanValues(s.values, person);
-    if (!lean) return s;
-    const x = { ...s, values: { ...s.values, ...lean } };
+    if (!person || SEGMENTS.some(([seg]) => s.values[`lean_${seg}_kg`] != null || s.values[`fat_${seg}_kg`] != null)) return s;
+    const est = segmentalValues(s.values, person);
+    if (!est) return s;
+    const x = { ...s, values: { ...s.values, ...est } };
     estimated.add(x);
     return x;
   });
@@ -1575,7 +1624,13 @@ function Segmental({ scans, unit }: { scans: InBodyScan[]; unit: "kg" | "lb" }) 
   const scan = withData[withData.length - 1];
   // Changes are against the first reading of the same kind (measured or estimated, same device).
   const first = withData.find((x) => estimated.has(x) === estimated.has(scan) && x.source === scan.source)!;
-  const pct = (seg: string) => scan.values[`${kind}_${seg}_pct`];
+  // Estimates are set against the same study's expected value for your sex, age and height.
+  const expected = estimated.has(scan) && person ? expectedSegments(person, kind) : null;
+  const pct = (seg: string) => {
+    if (!expected) return scan.values[`${kind}_${seg}_pct`];
+    const kg = kgOf(scan, seg);
+    return kg == null ? undefined : Math.round((kg / expected.kg[seg]) * 1000) / 10;
+  };
   // Lean mass on the InBody sheet comes with "% of normal"; otherwise bars show kg.
   const usePct = SEGMENTS.every(([seg]) => pct(seg) != null);
   const rows = SEGMENTS.map(([seg, name]) => {
@@ -1594,13 +1649,26 @@ function Segmental({ scans, unit }: { scans: InBodyScan[]; unit: "kg" | "lb" }) 
   const top = 20;
   const x = d3.scaleLinear(domain, [labelW, W - valueW]);
   const H = top + rows.length * rowH + 4;
-  const ticks = usePct ? [80, 100, 120, 140].filter((t) => t > domain[0] && t < domain[1]) : x.ticks(4);
-  const delta = (d: number | null) => (d == null || Math.abs(d) < 0.005 ? "" : ` (${d > 0 ? "+" : "−"}${Math.abs(toUnit(d, unit)).toFixed(1)})`);
+  const ticks = usePct ? (expected ? [60, 100, 140] : [80, 100, 120, 140]).filter((t) => t > domain[0] && t < domain[1]) : x.ticks(4);
+  const delta = (d: number | null) => {
+    const shown = d == null ? "0.0" : Math.abs(toUnit(d, unit)).toFixed(1);
+    return shown === "0.0" ? "" : ` (${d! > 0 ? "+" : "−"}${shown})`;
+  };
   const draw = (theme: ChartTheme, hide = false) => {
     const fill = kind === "lean" ? theme.categorical[0] : theme.categorical[1];
     return (
       <svg viewBox={`0 0 ${W} ${H}`} width="100%" style={{ display: "block", maxWidth: 560 }} fontFamily="system-ui, sans-serif">
-            {usePct && (
+            {expected &&
+              rows.map((r, i) => {
+                const sd = expected.spread[r.seg];
+                return <rect key={r.seg} x={x(100 - sd)} y={top + i * rowH + 3} width={x(100 + sd) - x(100 - sd)} height={rowH - 6} fill={theme.grid} />;
+              })}
+            {expected && (
+              <text x={x(100)} y={top - 8} fontSize={9} fill={theme.muted} textAnchor="middle">
+                expected
+              </text>
+            )}
+            {usePct && !expected && (
               <>
                 {/* InBody's normal range for segmental lean mass is about 90–110 % of ideal. */}
                 <rect x={x(90)} y={top - 4} width={x(110) - x(90)} height={H - top} fill={theme.grid} />
@@ -1665,10 +1733,38 @@ function Segmental({ scans, unit }: { scans: InBodyScan[]; unit: "kg" | "lb" }) 
       <p className="muted small">
         {formatDate(scan.measured_at_local)}
         {first !== scan ? ` · changes in brackets since ${formatDate(first.measured_at_local)}` : ""}
-        {usePct ? " · bars are % of the ideal for your height (InBody), shaded band is normal" : ""}
+        {usePct && !expected ? " · bars are % of the ideal for your height (InBody), shaded band is normal" : ""}
         {estimated.has(scan) &&
-          " · estimated from the scale's impedance in each arm, leg and the trunk, with published equations checked against DXA scans (Powell et al. 2020); expect roughly ±6–9% per segment"}
+          ` · estimated from your scale's arm, leg and trunk readings (Powell et al. 2020), give or take ${kind === "lean" ? "5–9" : "11–15"}%${kind === "fat" ? "; left and right are split evenly" : ""}`}
+        {expected && " · 100% is the average for your sex, age and height at a healthy weight (BMI 22); shading is the usual range"}
       </p>
+      <div className="row small">
+        <span className="muted">Trend</span>
+        <select className="select inline" aria-label="Segment" value={trendSeg} onChange={(e) => setTrendSeg(e.target.value)}>
+          {SEGMENTS.map(([seg, name]) => (
+            <option key={seg} value={seg}>
+              {name}
+            </option>
+          ))}
+        </select>
+      </div>
+      <TimeSeriesChart
+        title={`${SEGMENTS.find(([seg]) => seg === trendSeg)![1]} ${kind} mass`}
+        // Measured and estimated readings are separate lines: they don't join up.
+        series={[
+          { id: "measured", label: "Measured", rows: withData.filter((x) => !estimated.has(x)) },
+          { id: "estimated", label: "Estimated from impedance", rows: withData.filter((x) => estimated.has(x)) },
+        ]
+          .map(({ id, label, rows }) => ({
+            id,
+            label,
+            points: rows.filter((x) => kgOf(x, trendSeg) != null).map((x) => ({ t: parseLocal(x.measured_at_local), v: toUnit(kgOf(x, trendSeg), unit) })),
+          }))
+          .filter((x) => x.points.length > 0)}
+        unit={unit}
+        height={200}
+        range={range}
+      />
     </section>
   );
 }
