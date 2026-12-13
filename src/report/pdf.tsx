@@ -226,7 +226,7 @@ function ends<T>(list: T[]): [T, T] | null {
  */
 export async function buildReport(range: Range, sections: ReportSection[], unit: Unit): Promise<{ bytes: Uint8Array; pages: number }> {
   const on = (s: ReportSection) => sections.includes(s);
-  const [rows, goals, phases, energy, scans, measurements, parts, workouts, sex, height] = await Promise.all([
+  const [rows, goals, phases, energy, scans, measurements, parts, workouts, sex, height, birthYear] = await Promise.all([
     api.weighIns(true) as Promise<WeighInRow[]>,
     api.goalHistory(),
     api.listPhases() as Promise<Phase[]>,
@@ -237,6 +237,7 @@ export async function buildReport(range: Range, sections: ReportSection[], unit:
     api.workoutSeries(),
     api.getSetting("sex"),
     api.getSetting("height_cm"),
+    api.getSetting("birth_year"),
   ]);
   // "All time" starts at the first thing logged.
   const firsts = [rows[0]?.at, workouts[0]?.at, scans[0]?.measured_at_local, measurements[0]?.at].filter(Boolean) as string[];
@@ -367,7 +368,7 @@ export async function buildReport(range: Range, sections: ReportSection[], unit:
         const change = e && e[0] !== e[1] ? e[1].weight_kg - e[0].weight_kg : null;
         const actual =
           change != null ? (change / Math.max(1, (parseLocal(e![1].at).getTime() - parseLocal(e![0].at).getTime()) / DAY)) * 7 : null;
-        const split = phaseSplit(g.start_date, g.end_date, new Date(), measurements, scans, rows, profile.sex, profile.height);
+        const split = phaseSplit(g.start_date, g.end_date, new Date(), measurements, scans, rows, profile.sex, profile.height, birthYear ? new Date().getFullYear() - Number(birthYear) : null);
         tableRows.push([
           `${GOAL_TEXT[g.goal]}${role === "this" && picked.length > 1 && selected ? " (this)" : role === "earlier" ? " (earlier)" : ""}`,
           `${short(g.start_date)} – ${g.end_date ? short(g.end_date) : "now"}`,
