@@ -174,12 +174,12 @@ fn tape_parts(muscle: &str) -> &'static [&'static str] {
     match muscle {
         "upper_chest" | "lower_chest" => &["chest"],
         "front_delts" | "side_delts" | "rear_delts" => &["shoulders"],
-        "biceps" | "triceps" => &["left_bicep", "right_bicep"],
+        "biceps" | "triceps" | "triceps_long" => &["left_bicep", "right_bicep"],
         "forearm_flexors" | "forearm_extensors" => &["left_forearm", "right_forearm"],
         "abs" | "obliques" => &["waist"],
         "glutes" => &["hips"],
         "quads" | "hamstrings" | "adductors" | "abductors" => &["left_thigh", "right_thigh"],
-        "calves" => &["left_calf", "right_calf"],
+        "calves" | "soleus" | "tibialis" => &["left_calf", "right_calf"],
         "neck" | "traps" => &["neck"],
         _ => &[],
     }
@@ -188,8 +188,9 @@ fn tape_parts(muscle: &str) -> &'static [&'static str] {
 /// InBody segmental lean-mass fields for each muscle.
 fn lean_fields(muscle: &str) -> &'static [&'static str] {
     match muscle {
-        "biceps" | "triceps" | "forearm_flexors" | "forearm_extensors" => &["lean_left_arm_kg", "lean_right_arm_kg"],
-        "quads" | "hamstrings" | "adductors" | "abductors" | "glutes" | "calves" => &["lean_left_leg_kg", "lean_right_leg_kg"],
+        "biceps" | "triceps" | "triceps_long" | "forearm_flexors" | "forearm_extensors" => &["lean_left_arm_kg", "lean_right_arm_kg"],
+        "quads" | "hamstrings" | "adductors" | "abductors" | "glutes" | "hip_flexors" | "calves" | "soleus"
+        | "tibialis" => &["lean_left_leg_kg", "lean_right_leg_kg"],
         "upper_chest" | "lower_chest" | "lats" | "upper_back" | "traps" | "lower_back" | "abs" | "obliques" | "front_delts"
         | "side_delts" | "rear_delts" => &["lean_trunk_kg"],
         _ => &[],

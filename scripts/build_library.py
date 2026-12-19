@@ -130,6 +130,13 @@ def refine_muscle(m, name):
         return "front_delts"
     if m == "forearms":
         return "forearm_extensors" if has(n, "reverse", "extensor", "hammer", "palms-down", "palms down") else "forearm_flexors"
+    if m == "triceps":
+        stretched = has(n, "skull", "french", "pullover") or (
+            has(n, "tricep", "extension") and has(n, "overhead", "lying", "behind")
+        )
+        return "triceps_long" if stretched else "triceps"
+    if m == "calves":
+        return "soleus" if has(n, "seated") else "calves"
     if m == "abdominals":
         return "obliques" if has(n, "twist", "oblique", "side", "woodchop", "wood chop", "russian", "windmill", "pallof") else "abs"
     return {
@@ -138,13 +145,11 @@ def refine_muscle(m, name):
         "lower back": "lower_back",
         "traps": "traps",
         "biceps": "biceps",
-        "triceps": "triceps",
         "quadriceps": "quads",
         "hamstrings": "hamstrings",
         "glutes": "glutes",
         "adductors": "adductors",
         "abductors": "abductors",
-        "calves": "calves",
         "neck": "neck",
     }[m]
 
@@ -219,6 +224,8 @@ def load_fedb(path, taken_names):
             r = refine_muscle(m, name)
             if r not in primary:
                 primary.append(r)
+        if "triceps_long" in primary and "triceps" not in primary:
+            primary.append("triceps")  # overhead and lying extensions work every head
         secondary = []
         for m in e.get("secondaryMuscles", []):
             r = refine_muscle(m, name)
