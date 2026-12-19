@@ -148,12 +148,18 @@ impl Goal {
 ///   little as 1 set per exercise once a week when load stayed heavy (Spiering et al. 2021,
 ///   J Strength Cond Res), so the minimum drops to 6.
 ///
-/// The research doesn't give separate numbers per muscle, so every muscle gets the same range;
-/// neck work is optional (minimum 0).
+/// The research doesn't give separate numbers per muscle, so every whole muscle gets the same
+/// range; neck, hip flexor and tibialis work is optional (minimum 0), and the triceps long head
+/// and soleus, parts of a muscle the main lifts only half count, get smaller ranges.
 pub fn default_target(muscle: &str, goal: Option<Goal>) -> (f64, f64) {
-    let min = if goal == Some(Goal::Cut) { 6.0 } else { 10.0 };
+    let cut = goal == Some(Goal::Cut);
+    let min = if cut { 6.0 } else { 10.0 };
     match muscle {
         "neck" => (0.0, 20.0),
+        "triceps_long" => (if cut { 4.0 } else { 6.0 }, 12.0),
+        "soleus" => (if cut { 3.0 } else { 4.0 }, 12.0),
+        "hip_flexors" => (0.0, 12.0),
+        "tibialis" => (0.0, 10.0),
         _ => (min, 20.0),
     }
 }

@@ -19,7 +19,8 @@
     { "id": "traps", "name": "Traps", "group": "back" },
     { "id": "lower_back", "name": "Lower back / erectors", "group": "back" },
     { "id": "biceps", "name": "Biceps", "group": "arms" },
-    { "id": "triceps", "name": "Triceps", "group": "arms" },
+    { "id": "triceps", "name": "Triceps (lateral & medial)", "group": "arms" },
+    { "id": "triceps_long", "name": "Triceps (long head)", "group": "arms" },
     { "id": "forearm_flexors", "name": "Forearm flexors", "group": "arms" },
     { "id": "forearm_extensors", "name": "Forearm extensors", "group": "arms" },
     { "id": "abs", "name": "Abs", "group": "core" },
@@ -29,7 +30,10 @@
     { "id": "hamstrings", "name": "Hamstrings", "group": "legs" },
     { "id": "adductors", "name": "Adductors", "group": "legs" },
     { "id": "abductors", "name": "Abductors", "group": "legs" },
-    { "id": "calves", "name": "Calves", "group": "legs" },
+    { "id": "hip_flexors", "name": "Hip flexors", "group": "legs" },
+    { "id": "calves", "name": "Calves (gastrocnemius)", "group": "legs" },
+    { "id": "soleus", "name": "Calves (soleus)", "group": "legs" },
+    { "id": "tibialis", "name": "Tibialis (shins)", "group": "legs" },
     { "id": "neck", "name": "Neck", "group": "neck" }
   ]
 }

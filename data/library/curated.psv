@@ -7,27 +7,27 @@
 # kind:      weight_reps bodyweight_reps assisted_bodyweight duration distance_duration weight_distance
 
 # ---- Chest: presses
-Bench Press (Barbell)|barbell|horizontal_push|weight_reps|lower_chest|upper_chest,front_delts,triceps||Flat Bench Press;Barbell Bench Press
-Close-Grip Bench Press (Barbell)|barbell|horizontal_push|weight_reps|triceps,lower_chest|front_delts,upper_chest||CGBP
-Incline Bench Press (Barbell)|barbell|horizontal_push|weight_reps|upper_chest|front_delts,triceps,lower_chest||Incline Barbell Press
-Decline Bench Press (Barbell)|barbell|horizontal_push|weight_reps|lower_chest|triceps,front_delts||
-Floor Press (Barbell)|barbell|horizontal_push|weight_reps|lower_chest,triceps|front_delts||
-Bench Press (Dumbbell)|dumbbell|horizontal_push|weight_reps|lower_chest|upper_chest,front_delts,triceps||Dumbbell Bench Press;Flat Dumbbell Press
-Incline Bench Press (Dumbbell)|dumbbell|horizontal_push|weight_reps|upper_chest|front_delts,triceps,lower_chest||Incline Dumbbell Press
-Decline Bench Press (Dumbbell)|dumbbell|horizontal_push|weight_reps|lower_chest|triceps,front_delts||
-Squeeze Press (Dumbbell)|dumbbell|horizontal_push|weight_reps|lower_chest|upper_chest,triceps,front_delts||Squeeze Press;Crush Press
-Bench Press (Smith Machine)|smith_machine|horizontal_push|weight_reps|lower_chest|upper_chest,front_delts,triceps||Smith Bench Press
-Incline Bench Press (Smith Machine)|smith_machine|horizontal_push|weight_reps|upper_chest|front_delts,triceps,lower_chest||Smith Incline Press
-Bench Press (Cable)|cable|horizontal_push|weight_reps|lower_chest|upper_chest,front_delts,triceps||Cable Chest Press
-Chest Press (Machine)|machine|horizontal_push|weight_reps|lower_chest|upper_chest,front_delts,triceps||Machine Chest Press;Seated Chest Press
-Incline Chest Press (Machine)|machine|horizontal_push|weight_reps|upper_chest|front_delts,triceps,lower_chest||Incline Machine Press
-Decline Chest Press (Machine)|machine|horizontal_push|weight_reps|lower_chest|triceps,front_delts||
-Landmine Press|landmine|horizontal_push|weight_reps|upper_chest,front_delts|triceps,obliques||Landmine Chest Press
-Push Up|bodyweight|horizontal_push|bodyweight_reps|lower_chest|front_delts,triceps,abs|upper_chest|Pushup;Press Up
-Incline Push Up|bodyweight|horizontal_push|bodyweight_reps|lower_chest|front_delts,triceps|upper_chest,abs|
-Decline Push Up|bodyweight|horizontal_push|bodyweight_reps|upper_chest|front_delts,triceps|abs|Feet-Elevated Push Up
-Chest Dip|bodyweight|horizontal_push|bodyweight_reps|lower_chest,triceps|front_delts||Dip;Dips;Weighted Dip
-Assisted Chest Dip (Machine)|machine|horizontal_push|assisted_bodyweight|lower_chest,triceps|front_delts||Assisted Dip
+Bench Press (Barbell)|barbell|horizontal_push|weight_reps|lower_chest|upper_chest,front_delts,triceps|triceps_long|Flat Bench Press;Barbell Bench Press
+Close-Grip Bench Press (Barbell)|barbell|horizontal_push|weight_reps|triceps,lower_chest|front_delts,upper_chest,triceps_long||CGBP
+Incline Bench Press (Barbell)|barbell|horizontal_push|weight_reps|upper_chest|front_delts,triceps,lower_chest|triceps_long|Incline Barbell Press
+Decline Bench Press (Barbell)|barbell|horizontal_push|weight_reps|lower_chest|triceps,front_delts|triceps_long|
+Floor Press (Barbell)|barbell|horizontal_push|weight_reps|lower_chest,triceps|front_delts,triceps_long||
+Bench Press (Dumbbell)|dumbbell|horizontal_push|weight_reps|lower_chest|upper_chest,front_delts,triceps|triceps_long|Dumbbell Bench Press;Flat Dumbbell Press
+Incline Bench Press (Dumbbell)|dumbbell|horizontal_push|weight_reps|upper_chest|front_delts,triceps,lower_chest|triceps_long|Incline Dumbbell Press
+Decline Bench Press (Dumbbell)|dumbbell|horizontal_push|weight_reps|lower_chest|triceps,front_delts|triceps_long|
+Squeeze Press (Dumbbell)|dumbbell|horizontal_push|weight_reps|lower_chest|upper_chest,triceps,front_delts|triceps_long|Squeeze Press;Crush Press
+Bench Press (Smith Machine)|smith_machine|horizontal_push|weight_reps|lower_chest|upper_chest,front_delts,triceps|triceps_long|Smith Bench Press
+Incline Bench Press (Smith Machine)|smith_machine|horizontal_push|weight_reps|upper_chest|front_delts,triceps,lower_chest|triceps_long|Smith Incline Press
+Bench Press (Cable)|cable|horizontal_push|weight_reps|lower_chest|upper_chest,front_delts,triceps|triceps_long|Cable Chest Press
+Chest Press (Machine)|machine|horizontal_push|weight_reps|lower_chest|upper_chest,front_delts,triceps|triceps_long|Machine Chest Press;Seated Chest Press
+Incline Chest Press (Machine)|machine|horizontal_push|weight_reps|upper_chest|front_delts,triceps,lower_chest|triceps_long|Incline Machine Press
+Decline Chest Press (Machine)|machine|horizontal_push|weight_reps|lower_chest|triceps,front_delts|triceps_long|
+Landmine Press|landmine|horizontal_push|weight_reps|upper_chest,front_delts|triceps,obliques|triceps_long|Landmine Chest Press
+Push Up|bodyweight|horizontal_push|bodyweight_reps|lower_chest|front_delts,triceps,abs|upper_chest,triceps_long|Pushup;Press Up
+Incline Push Up|bodyweight|horizontal_push|bodyweight_reps|lower_chest|front_delts,triceps|upper_chest,abs,triceps_long|
+Decline Push Up|bodyweight|horizontal_push|bodyweight_reps|upper_chest|front_delts,triceps|abs,triceps_long|Feet-Elevated Push Up
+Chest Dip|bodyweight|horizontal_push|bodyweight_reps|lower_chest,triceps|front_delts,triceps_long||Dip;Dips;Weighted Dip
+Assisted Chest Dip (Machine)|machine|horizontal_push|assisted_bodyweight|lower_chest,triceps|front_delts,triceps_long||Assisted Dip
 
 # ---- Chest: flyes
 Chest Fly (Dumbbell)|dumbbell|isolation|weight_reps|lower_chest|upper_chest,front_delts|biceps|Dumbbell Fly;Dumbbell Flye
@@ -37,21 +37,21 @@ Cable Crossover|cable|isolation|weight_reps|lower_chest|upper_chest,front_delts|
 Cable Fly (Low to High)|cable|isolation|weight_reps|upper_chest|front_delts,lower_chest|biceps|Low-To-High Cable Fly;Low Cable Fly
 Cable Fly (High to Low)|cable|isolation|weight_reps|lower_chest|upper_chest|biceps|High-To-Low Cable Fly;High Cable Fly
 Seated Cable Fly|cable|isolation|weight_reps|lower_chest|upper_chest,front_delts|biceps|
-Pullover (Dumbbell)|dumbbell|isolation|weight_reps|lats,lower_chest|triceps||Dumbbell Pullover
+Pullover (Dumbbell)|dumbbell|isolation|weight_reps|lats,lower_chest|triceps_long||Dumbbell Pullover
 
 # ---- Shoulders
-Overhead Press (Barbell)|barbell|vertical_push|weight_reps|front_delts|side_delts,triceps,upper_chest|traps|OHP;Military Press;Standing Press
-Seated Overhead Press (Barbell)|barbell|vertical_push|weight_reps|front_delts|side_delts,triceps|traps,upper_chest|Seated Military Press
-Push Press (Barbell)|barbell|vertical_push|weight_reps|front_delts|side_delts,triceps,quads,glutes|traps,upper_chest|Push Press
-Overhead Press (Dumbbell)|dumbbell|vertical_push|weight_reps|front_delts|side_delts,triceps|traps,upper_chest|Standing Dumbbell Press
-Seated Overhead Press (Dumbbell)|dumbbell|vertical_push|weight_reps|front_delts|side_delts,triceps|traps,upper_chest|Seated Dumbbell Shoulder Press;Dumbbell Shoulder Press
-Arnold Press (Dumbbell)|dumbbell|vertical_push|weight_reps|front_delts|side_delts,triceps|traps,upper_chest|Arnold Press
-Overhead Press (Smith Machine)|smith_machine|vertical_push|weight_reps|front_delts|side_delts,triceps|traps,upper_chest|Smith Shoulder Press
-Shoulder Press (Machine)|machine|vertical_push|weight_reps|front_delts|side_delts,triceps|traps,upper_chest|Machine Shoulder Press
-Overhead Press (Kettlebell)|kettlebell|vertical_push|weight_reps|front_delts|side_delts,triceps|traps,upper_chest|Kettlebell Press
-Landmine Shoulder Press (Single Arm)|landmine|vertical_push|weight_reps|front_delts|upper_chest,triceps,obliques|traps|Single-Arm Landmine Press
-Pike Push Up|bodyweight|vertical_push|bodyweight_reps|front_delts|triceps,side_delts|traps,upper_chest,abs|
-Handstand Push Up|bodyweight|vertical_push|bodyweight_reps|front_delts|triceps,side_delts,traps|upper_chest,abs|HSPU
+Overhead Press (Barbell)|barbell|vertical_push|weight_reps|front_delts|side_delts,triceps,upper_chest|traps,triceps_long|OHP;Military Press;Standing Press
+Seated Overhead Press (Barbell)|barbell|vertical_push|weight_reps|front_delts|side_delts,triceps|traps,upper_chest,triceps_long|Seated Military Press
+Push Press (Barbell)|barbell|vertical_push|weight_reps|front_delts|side_delts,triceps,quads,glutes|traps,upper_chest,triceps_long|Push Press
+Overhead Press (Dumbbell)|dumbbell|vertical_push|weight_reps|front_delts|side_delts,triceps|traps,upper_chest,triceps_long|Standing Dumbbell Press
+Seated Overhead Press (Dumbbell)|dumbbell|vertical_push|weight_reps|front_delts|side_delts,triceps|traps,upper_chest,triceps_long|Seated Dumbbell Shoulder Press;Dumbbell Shoulder Press
+Arnold Press (Dumbbell)|dumbbell|vertical_push|weight_reps|front_delts|side_delts,triceps|traps,upper_chest,triceps_long|Arnold Press
+Overhead Press (Smith Machine)|smith_machine|vertical_push|weight_reps|front_delts|side_delts,triceps|traps,upper_chest,triceps_long|Smith Shoulder Press
+Shoulder Press (Machine)|machine|vertical_push|weight_reps|front_delts|side_delts,triceps|traps,upper_chest,triceps_long|Machine Shoulder Press
+Overhead Press (Kettlebell)|kettlebell|vertical_push|weight_reps|front_delts|side_delts,triceps|traps,upper_chest,triceps_long|Kettlebell Press
+Landmine Shoulder Press (Single Arm)|landmine|vertical_push|weight_reps|front_delts|upper_chest,triceps,obliques|traps,triceps_long|Single-Arm Landmine Press
+Pike Push Up|bodyweight|vertical_push|bodyweight_reps|front_delts|triceps,side_delts|traps,upper_chest,abs,triceps_long|
+Handstand Push Up|bodyweight|vertical_push|bodyweight_reps|front_delts|triceps,side_delts,traps|upper_chest,abs,triceps_long|HSPU
 Lateral Raise (Dumbbell)|dumbbell|isolation|weight_reps|side_delts|traps|front_delts|Side Raise;Dumbbell Lateral Raise
 Lateral Raise (Cable)|cable|isolation|weight_reps|side_delts|traps|front_delts|Cable Lateral Raise
 Lateral Raise (Machine)|machine|isolation|weight_reps|side_delts|traps|front_delts|Machine Lateral Raise
@@ -80,7 +80,7 @@ Close-Grip Lat Pulldown (Cable)|cable|vertical_pull|weight_reps|lats|biceps,uppe
 Reverse-Grip Lat Pulldown (Cable)|cable|vertical_pull|weight_reps|lats,biceps|upper_back|forearm_flexors,traps,rear_delts|Underhand Pulldown
 Single-Arm Lat Pulldown (Cable)|cable|vertical_pull|weight_reps|lats|upper_back,biceps|forearm_flexors,traps,rear_delts|Lat Pulldown (Single Arm);One Arm Pulldown
 Lat Pulldown (Machine)|machine|vertical_pull|weight_reps|lats|upper_back,biceps|forearm_flexors,traps,rear_delts|Machine Pulldown
-Straight-Arm Pulldown (Cable)|cable|isolation|weight_reps|lats|triceps,rear_delts||Straight Arm Pulldown;Cable Pullover
+Straight-Arm Pulldown (Cable)|cable|isolation|weight_reps|lats|rear_delts,triceps_long||Straight Arm Pulldown;Cable Pullover
 
 # ---- Back: rows
 Bent Over Row (Barbell)|barbell|horizontal_pull|weight_reps|upper_back,lats|rear_delts,biceps,lower_back,traps|forearm_flexors|Barbell Row;Bent-Over Row
@@ -132,34 +132,34 @@ Glute Kickback (Cable)|cable|isolation|weight_reps|glutes|hamstrings||Cable Kick
 Glute Kickback (Machine)|machine|isolation|weight_reps|glutes|hamstrings||
 
 # ---- Squats and leg press
-Squat (Barbell)|barbell|squat|weight_reps|quads,glutes|adductors,lower_back,hamstrings|calves,abs,upper_back|Back Squat;Barbell Squat
-Front Squat (Barbell)|barbell|squat|weight_reps|quads|glutes,adductors,upper_back,abs|hamstrings,calves,lower_back|Front Squat
-Box Squat (Barbell)|barbell|squat|weight_reps|quads,glutes|hamstrings,adductors,lower_back|calves,abs,upper_back|
-Pause Squat (Barbell)|barbell|squat|weight_reps|quads,glutes|adductors,lower_back|hamstrings,calves,abs,upper_back|
-Squat (Smith Machine)|smith_machine|squat|weight_reps|quads,glutes|adductors|hamstrings,calves|Smith Squat
-Goblet Squat (Dumbbell)|dumbbell|squat|weight_reps|quads,glutes|adductors,abs|hamstrings,calves,lower_back|Goblet Squat
-Goblet Squat (Kettlebell)|kettlebell|squat|weight_reps|quads,glutes|adductors,abs|hamstrings,calves,lower_back|
-Hack Squat (Machine)|machine|squat|weight_reps|quads|glutes,adductors|hamstrings,calves|Hack Squat
-Pendulum Squat (Machine)|machine|squat|weight_reps|quads|glutes,adductors|hamstrings,calves|Pendulum Squat
-Belt Squat (Machine)|machine|squat|weight_reps|quads,glutes|adductors|hamstrings,calves|Belt Squat
-Leg Press|machine|squat|weight_reps|quads|glutes,adductors,hamstrings|calves|Leg Press (Machine);45 Degree Leg Press
-Single-Leg Leg Press|machine|squat|weight_reps|quads|glutes,adductors|hamstrings,calves|
-Landmine Squat|landmine|squat|weight_reps|quads,glutes|adductors,abs|hamstrings,calves,lower_back|
-Bodyweight Squat|bodyweight|squat|bodyweight_reps|quads,glutes|adductors|hamstrings,calves|Air Squat
-Pistol Squat|bodyweight|squat|bodyweight_reps|quads,glutes|adductors,abs|hamstrings,calves,lower_back|
+Squat (Barbell)|barbell|squat|weight_reps|quads,glutes|adductors,lower_back,hamstrings|calves,abs,upper_back,soleus|Back Squat;Barbell Squat
+Front Squat (Barbell)|barbell|squat|weight_reps|quads|glutes,adductors,upper_back,abs|hamstrings,calves,lower_back,soleus|Front Squat
+Box Squat (Barbell)|barbell|squat|weight_reps|quads,glutes|hamstrings,adductors,lower_back|calves,abs,upper_back,soleus|
+Pause Squat (Barbell)|barbell|squat|weight_reps|quads,glutes|adductors,lower_back|hamstrings,calves,abs,upper_back,soleus|
+Squat (Smith Machine)|smith_machine|squat|weight_reps|quads,glutes|adductors|hamstrings,calves,soleus|Smith Squat
+Goblet Squat (Dumbbell)|dumbbell|squat|weight_reps|quads,glutes|adductors,abs|hamstrings,calves,lower_back,soleus|Goblet Squat
+Goblet Squat (Kettlebell)|kettlebell|squat|weight_reps|quads,glutes|adductors,abs|hamstrings,calves,lower_back,soleus|
+Hack Squat (Machine)|machine|squat|weight_reps|quads|glutes,adductors|hamstrings,calves,soleus|Hack Squat
+Pendulum Squat (Machine)|machine|squat|weight_reps|quads|glutes,adductors|hamstrings,calves,soleus|Pendulum Squat
+Belt Squat (Machine)|machine|squat|weight_reps|quads,glutes|adductors|hamstrings,calves,soleus|Belt Squat
+Leg Press|machine|squat|weight_reps|quads|glutes,adductors,hamstrings|calves,soleus|Leg Press (Machine);45 Degree Leg Press
+Single-Leg Leg Press|machine|squat|weight_reps|quads|glutes,adductors|hamstrings,calves,soleus|
+Landmine Squat|landmine|squat|weight_reps|quads,glutes|adductors,abs|hamstrings,calves,lower_back,soleus|
+Bodyweight Squat|bodyweight|squat|bodyweight_reps|quads,glutes|adductors|hamstrings,calves,soleus|Air Squat
+Pistol Squat|bodyweight|squat|bodyweight_reps|quads,glutes|adductors,abs|hamstrings,calves,lower_back,soleus|
 Sissy Squat|bodyweight|isolation|bodyweight_reps|quads|||
 Wall Sit|bodyweight|squat|duration|quads|glutes||
 
 # ---- Lunges and single-leg
-Lunge (Barbell)|barbell|lunge|weight_reps|quads,glutes|adductors,hamstrings|abductors,calves|Barbell Lunge
-Lunge (Dumbbell)|dumbbell|lunge|weight_reps|quads,glutes|adductors,hamstrings|abductors,calves|Dumbbell Lunge
-Walking Lunge (Dumbbell)|dumbbell|lunge|weight_reps|quads,glutes|adductors,hamstrings|abductors,calves|Walking Lunge
-Reverse Lunge (Dumbbell)|dumbbell|lunge|weight_reps|glutes,quads|adductors,hamstrings|abductors,calves|
-Lunge (Bodyweight)|bodyweight|lunge|bodyweight_reps|quads,glutes|adductors|abductors,calves,hamstrings|Lunge
-Bulgarian Split Squat (Dumbbell)|dumbbell|lunge|weight_reps|quads,glutes|adductors,hamstrings|calves,abductors|Bulgarian Split Squat;BSS;Rear Foot Elevated Split Squat
-Bulgarian Split Squat (Barbell)|barbell|lunge|weight_reps|quads,glutes|adductors,hamstrings|calves,abductors|
-Split Squat (Smith Machine)|smith_machine|lunge|weight_reps|quads,glutes|adductors|hamstrings,calves,abductors|
-Step Up (Dumbbell)|dumbbell|lunge|weight_reps|quads,glutes|hamstrings,adductors|abductors,calves|Step Up
+Lunge (Barbell)|barbell|lunge|weight_reps|quads,glutes|adductors,hamstrings|abductors,calves,soleus|Barbell Lunge
+Lunge (Dumbbell)|dumbbell|lunge|weight_reps|quads,glutes|adductors,hamstrings|abductors,calves,soleus|Dumbbell Lunge
+Walking Lunge (Dumbbell)|dumbbell|lunge|weight_reps|quads,glutes|adductors,hamstrings|abductors,calves,soleus|Walking Lunge
+Reverse Lunge (Dumbbell)|dumbbell|lunge|weight_reps|glutes,quads|adductors,hamstrings|abductors,calves,soleus|
+Lunge (Bodyweight)|bodyweight|lunge|bodyweight_reps|quads,glutes|adductors|abductors,calves,hamstrings,soleus|Lunge
+Bulgarian Split Squat (Dumbbell)|dumbbell|lunge|weight_reps|quads,glutes|adductors,hamstrings|calves,abductors,soleus|Bulgarian Split Squat;BSS;Rear Foot Elevated Split Squat
+Bulgarian Split Squat (Barbell)|barbell|lunge|weight_reps|quads,glutes|adductors,hamstrings|calves,abductors,soleus|
+Split Squat (Smith Machine)|smith_machine|lunge|weight_reps|quads,glutes|adductors|hamstrings,calves,abductors,soleus|
+Step Up (Dumbbell)|dumbbell|lunge|weight_reps|quads,glutes|hamstrings,adductors|abductors,calves,soleus|Step Up
 
 # ---- Leg isolation
 Leg Extension (Machine)|machine|isolation|weight_reps|quads|||Leg Extension
@@ -174,14 +174,14 @@ Hip Abductor (Machine)|machine|isolation|weight_reps|abductors|glutes||Abductor 
 Cable Hip Adduction|cable|isolation|weight_reps|adductors|||
 Cable Hip Abduction|cable|isolation|weight_reps|abductors|glutes||
 Copenhagen Plank|bodyweight|core|duration|adductors|obliques||
-Standing Calf Raise (Machine)|machine|isolation|weight_reps|calves|||Standing Calf Raise
-Standing Calf Raise (Smith Machine)|smith_machine|isolation|weight_reps|calves|||Smith Calf Raise
-Standing Calf Raise (Barbell)|barbell|isolation|weight_reps|calves|||
-Standing Calf Raise (Dumbbell)|dumbbell|isolation|weight_reps|calves|||Single-Leg Calf Raise
-Seated Calf Raise (Machine)|machine|isolation|weight_reps|calves|||Seated Calf Raise;Seated Calf Raise (Plate Loaded)
-Calf Press on Leg Press|machine|isolation|weight_reps|calves|||Leg Press Calf Raise;Calf Press
-Calf Raise (Bodyweight)|bodyweight|isolation|bodyweight_reps|calves|||
-Tibialis Raise|bodyweight|isolation|bodyweight_reps|calves|||Tib Raise
+Standing Calf Raise (Machine)|machine|isolation|weight_reps|calves|soleus||Standing Calf Raise
+Standing Calf Raise (Smith Machine)|smith_machine|isolation|weight_reps|calves|soleus||Smith Calf Raise
+Standing Calf Raise (Barbell)|barbell|isolation|weight_reps|calves|soleus||
+Standing Calf Raise (Dumbbell)|dumbbell|isolation|weight_reps|calves|soleus||Single-Leg Calf Raise
+Seated Calf Raise (Machine)|machine|isolation|weight_reps|soleus||calves|Seated Calf Raise;Seated Calf Raise (Plate Loaded)
+Calf Press on Leg Press|machine|isolation|weight_reps|calves|soleus||Leg Press Calf Raise;Calf Press
+Calf Raise (Bodyweight)|bodyweight|isolation|bodyweight_reps|calves|soleus||
+Tibialis Raise|bodyweight|isolation|bodyweight_reps|tibialis|||Tib Raise
 
 # ---- Biceps
 Bicep Curl (Barbell)|barbell|isolation|weight_reps|biceps|forearm_flexors||Barbell Curl
@@ -201,21 +201,21 @@ Spider Curl (Dumbbell)|dumbbell|isolation|weight_reps|biceps||forearm_flexors|
 Bayesian Curl (Cable)|cable|isolation|weight_reps|biceps||forearm_flexors|Behind-the-Body Cable Curl
 
 # ---- Triceps
-Triceps Pushdown (Rope)|cable|isolation|weight_reps|triceps|||Rope Pushdown;Rope Triceps Pushdown
-Triceps Pushdown (Straight Bar)|cable|isolation|weight_reps|triceps|||Triceps Pushdown (Cable - Straight Bar);Straight Bar Pushdown
-Triceps Pushdown (V-Bar)|cable|isolation|weight_reps|triceps|||V-Bar Pushdown
-Single-Arm Triceps Pushdown (Cable)|cable|isolation|weight_reps|triceps|||
-Overhead Triceps Extension (Cable)|cable|isolation|weight_reps|triceps|||Cable Overhead Extension;Overhead Rope Extension;Triceps Extension (Cable)
-Overhead Triceps Extension (Dumbbell)|dumbbell|isolation|weight_reps|triceps|||Dumbbell Overhead Extension;Triceps Extension (Dumbbell)
-Overhead Triceps Extension (Barbell)|ez_bar|isolation|weight_reps|triceps|||
-Triceps Extension (Machine)|machine|isolation|weight_reps|triceps|||Machine Triceps Extension
-Skullcrusher (Barbell)|ez_bar|isolation|weight_reps|triceps|||Skull Crusher;Lying Triceps Extension
-Skullcrusher (Dumbbell)|dumbbell|isolation|weight_reps|triceps|||
-Triceps Kickback (Dumbbell)|dumbbell|isolation|weight_reps|triceps|||Kickback
-Triceps Kickback (Cable)|cable|isolation|weight_reps|triceps|||
-Bench Dip|bodyweight|isolation|bodyweight_reps|triceps|front_delts,lower_chest||
-Triceps Dip|bodyweight|vertical_push|bodyweight_reps|triceps|lower_chest,front_delts||
-JM Press (Barbell)|barbell|horizontal_push|weight_reps|triceps|lower_chest||
+Triceps Pushdown (Rope)|cable|isolation|weight_reps|triceps|triceps_long||Rope Pushdown;Rope Triceps Pushdown
+Triceps Pushdown (Straight Bar)|cable|isolation|weight_reps|triceps|triceps_long||Triceps Pushdown (Cable - Straight Bar);Straight Bar Pushdown
+Triceps Pushdown (V-Bar)|cable|isolation|weight_reps|triceps|triceps_long||V-Bar Pushdown
+Single-Arm Triceps Pushdown (Cable)|cable|isolation|weight_reps|triceps|triceps_long||
+Overhead Triceps Extension (Cable)|cable|isolation|weight_reps|triceps,triceps_long|||Cable Overhead Extension;Overhead Rope Extension;Triceps Extension (Cable)
+Overhead Triceps Extension (Dumbbell)|dumbbell|isolation|weight_reps|triceps,triceps_long|||Dumbbell Overhead Extension;Triceps Extension (Dumbbell)
+Overhead Triceps Extension (Barbell)|ez_bar|isolation|weight_reps|triceps,triceps_long|||
+Triceps Extension (Machine)|machine|isolation|weight_reps|triceps|triceps_long||Machine Triceps Extension
+Skullcrusher (Barbell)|ez_bar|isolation|weight_reps|triceps,triceps_long|||Skull Crusher;Lying Triceps Extension
+Skullcrusher (Dumbbell)|dumbbell|isolation|weight_reps|triceps,triceps_long|||
+Triceps Kickback (Dumbbell)|dumbbell|isolation|weight_reps|triceps|triceps_long||Kickback
+Triceps Kickback (Cable)|cable|isolation|weight_reps|triceps|triceps_long||
+Bench Dip|bodyweight|isolation|bodyweight_reps|triceps|front_delts,lower_chest,triceps_long||
+Triceps Dip|bodyweight|vertical_push|bodyweight_reps|triceps|lower_chest,front_delts,triceps_long||
+JM Press (Barbell)|barbell|horizontal_push|weight_reps|triceps|lower_chest,triceps_long||
 
 # ---- Forearms and grip
 Wrist Curl (Dumbbell)|dumbbell|isolation|weight_reps|forearm_flexors|||Seated Palms Up Wrist Curl (Dumbbell);Palms Up Wrist Curl
@@ -225,8 +225,8 @@ Reverse Wrist Curl (Barbell)|barbell|isolation|weight_reps|forearm_extensors|||
 Reverse Curl (Barbell)|barbell|isolation|weight_reps|forearm_extensors,biceps||forearm_flexors|Reverse Grip Curl
 Reverse Curl (Dumbbell)|dumbbell|isolation|weight_reps|forearm_extensors,biceps||forearm_flexors|
 Wrist Roller|other|isolation|weight_reps|forearm_flexors,forearm_extensors|front_delts||
-Farmer's Walk (Dumbbell)|dumbbell|carry|weight_distance|forearm_flexors,traps|abs,obliques,glutes,quads|upper_back,calves|Farmers Carry;Farmer Walk
-Farmer's Walk (Trap Bar)|trap_bar|carry|weight_distance|forearm_flexors,traps|abs,glutes,quads|upper_back,calves|
+Farmer's Walk (Dumbbell)|dumbbell|carry|weight_distance|forearm_flexors,traps|abs,obliques,glutes,quads|upper_back,calves,soleus|Farmers Carry;Farmer Walk
+Farmer's Walk (Trap Bar)|trap_bar|carry|weight_distance|forearm_flexors,traps|abs,glutes,quads|upper_back,calves,soleus|
 Suitcase Carry (Dumbbell)|dumbbell|carry|weight_distance|obliques,forearm_flexors|traps,abs|abductors|
 Dead Hang|bodyweight|isolation|duration|forearm_flexors|lats||Bar Hang
 Plate Pinch|plate|isolation|duration|forearm_flexors|||
@@ -235,25 +235,25 @@ Plate Pinch|plate|isolation|duration|forearm_flexors|||
 Crunch|bodyweight|core|bodyweight_reps|abs||obliques|
 Crunch (Machine)|machine|core|weight_reps|abs|obliques||Ab Crunch Machine
 Cable Crunch|cable|core|weight_reps|abs|obliques||Kneeling Cable Crunch
-Decline Crunch|bodyweight|core|bodyweight_reps|abs|obliques||Decline Sit Up
-Sit Up|bodyweight|core|bodyweight_reps|abs|obliques||Situp
-Hanging Leg Raise|bodyweight|core|bodyweight_reps|abs|obliques,forearm_flexors|lats|
-Hanging Knee Raise|bodyweight|core|bodyweight_reps|abs|obliques|forearm_flexors,lats|
-Captain's Chair Leg Raise|bodyweight|core|bodyweight_reps|abs|obliques||Knee Raise (Captain's Chair)
-Lying Leg Raise|bodyweight|core|bodyweight_reps|abs||obliques|Leg Raise
-Ab Wheel|other|core|bodyweight_reps|abs|lats,obliques||Ab Wheel Rollout;Ab Roller
+Decline Crunch|bodyweight|core|bodyweight_reps|abs|obliques,hip_flexors||Decline Sit Up
+Sit Up|bodyweight|core|bodyweight_reps|abs,hip_flexors|obliques||Situp
+Hanging Leg Raise|bodyweight|core|bodyweight_reps|abs,hip_flexors|obliques,forearm_flexors|lats|
+Hanging Knee Raise|bodyweight|core|bodyweight_reps|abs,hip_flexors|obliques|forearm_flexors,lats|
+Captain's Chair Leg Raise|bodyweight|core|bodyweight_reps|abs,hip_flexors|obliques||Knee Raise (Captain's Chair)
+Lying Leg Raise|bodyweight|core|bodyweight_reps|abs,hip_flexors||obliques|Leg Raise
+Ab Wheel|other|core|bodyweight_reps|abs|lats,obliques|hip_flexors|Ab Wheel Rollout;Ab Roller
 Stability Ball Rollout|stability_ball|core|bodyweight_reps|abs|lats,obliques||Ball Rollout;Swiss Ball Rollout;Physioball Rollout
-Dead Bug|bodyweight|core|bodyweight_reps|abs|obliques||Swiss Ball Dead Bug;Stability Ball Dead Bug
+Dead Bug|bodyweight|core|bodyweight_reps|abs|obliques|hip_flexors|Swiss Ball Dead Bug;Stability Ball Dead Bug
 Plank|bodyweight|core|duration|abs|obliques,front_delts|glutes,quads|Front Plank
 Side Plank|bodyweight|core|duration|obliques|abs,abductors|glutes|
 Russian Twist|bodyweight|core|bodyweight_reps|obliques|abs||Russian Twists;Weighted Russian Twist
 Cable Woodchop|cable|core|weight_reps|obliques|abs,front_delts||Woodchop;Wood Chop;Cable Twist;Cable Wood Chop
 Pallof Press (Cable)|cable|core|weight_reps|obliques|abs||Pallof Press
-Bicycle Crunch|bodyweight|core|bodyweight_reps|abs,obliques|||
+Bicycle Crunch|bodyweight|core|bodyweight_reps|abs,obliques||hip_flexors|
 Oblique Crunch|bodyweight|core|bodyweight_reps|obliques|abs||
-Hollow Body Hold|bodyweight|core|duration|abs|||Hollow Hold
-Mountain Climber|bodyweight|core|bodyweight_reps|abs|front_delts,quads|obliques|
-Toes to Bar|bodyweight|core|bodyweight_reps|abs|lats,obliques,forearm_flexors||
+Hollow Body Hold|bodyweight|core|duration|abs||hip_flexors|Hollow Hold
+Mountain Climber|bodyweight|core|bodyweight_reps|abs|front_delts,quads,hip_flexors|obliques|
+Toes to Bar|bodyweight|core|bodyweight_reps|abs,hip_flexors|lats,obliques,forearm_flexors||
 Landmine Rotation|landmine|core|weight_reps|obliques|abs,front_delts||Landmine 180
 
 # ---- Neck
@@ -262,16 +262,16 @@ Neck Extension (Plate)|plate|isolation|weight_reps|neck|traps||
 Neck Curl (Machine)|machine|isolation|weight_reps|neck|||4-Way Neck
 
 # ---- Olympic and full body
-Power Clean (Barbell)|barbell|olympic|weight_reps|glutes,hamstrings,traps|quads,upper_back,lower_back,front_delts|forearm_flexors,calves|Power Clean
-Hang Clean (Barbell)|barbell|olympic|weight_reps|glutes,hamstrings,traps|quads,upper_back,front_delts|forearm_flexors,calves|
-Clean and Jerk (Barbell)|barbell|olympic|weight_reps|glutes,quads,front_delts|hamstrings,traps,triceps|forearm_flexors,calves|
-Snatch (Barbell)|barbell|olympic|weight_reps|glutes,hamstrings,traps|quads,front_delts,upper_back|forearm_flexors,calves|
-Thruster (Barbell)|barbell|olympic|weight_reps|quads,front_delts|glutes,triceps|side_delts,abs|
-Thruster (Dumbbell)|dumbbell|olympic|weight_reps|quads,front_delts|glutes,triceps|side_delts,abs|
+Power Clean (Barbell)|barbell|olympic|weight_reps|glutes,hamstrings,traps|quads,upper_back,lower_back,front_delts|forearm_flexors,calves,soleus|Power Clean
+Hang Clean (Barbell)|barbell|olympic|weight_reps|glutes,hamstrings,traps|quads,upper_back,front_delts|forearm_flexors,calves,soleus|
+Clean and Jerk (Barbell)|barbell|olympic|weight_reps|glutes,quads,front_delts|hamstrings,traps,triceps|forearm_flexors,calves,triceps_long,soleus|
+Snatch (Barbell)|barbell|olympic|weight_reps|glutes,hamstrings,traps|quads,front_delts,upper_back|forearm_flexors,calves,soleus|
+Thruster (Barbell)|barbell|olympic|weight_reps|quads,front_delts|glutes,triceps|side_delts,abs,triceps_long|
+Thruster (Dumbbell)|dumbbell|olympic|weight_reps|quads,front_delts|glutes,triceps|side_delts,abs,triceps_long|
 Burpee|bodyweight|cardio|bodyweight_reps|quads|lower_chest,front_delts,abs||
-Kettlebell Clean|kettlebell|olympic|weight_reps|glutes,hamstrings|traps,front_delts|forearm_flexors,calves|
+Kettlebell Clean|kettlebell|olympic|weight_reps|glutes,hamstrings|traps,front_delts|forearm_flexors,calves,soleus|
 Turkish Get Up (Kettlebell)|kettlebell|core|weight_reps|front_delts,abs|obliques,glutes,quads|triceps|Turkish Get Up
-Sled Push|other|carry|weight_distance|quads,glutes|calves|hamstrings,abs|
+Sled Push|other|carry|weight_distance|quads,glutes|calves|hamstrings,abs,soleus|
 Medicine Ball Slam|medicine_ball|core|weight_reps|abs|lats,front_delts|obliques|Ball Slam
 
 # ---- Cardio

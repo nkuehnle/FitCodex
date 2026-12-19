@@ -13,15 +13,15 @@ export const PUMP_MUSCLES: Record<string, string[]> = {
   // The tape goes around the back too.
   chest: ["upper_chest", "lower_chest", "lats", "upper_back"],
   // The tape goes around the triceps too.
-  left_bicep: ["biceps", "triceps"],
-  right_bicep: ["biceps", "triceps"],
+  left_bicep: ["biceps", "triceps", "triceps_long"],
+  right_bicep: ["biceps", "triceps", "triceps_long"],
   left_forearm: ["forearm_flexors", "forearm_extensors"],
   right_forearm: ["forearm_flexors", "forearm_extensors"],
   hips: ["glutes"],
   left_thigh: ["quads", "hamstrings", "adductors", "abductors"],
   right_thigh: ["quads", "hamstrings", "adductors", "abductors"],
-  left_calf: ["calves"],
-  right_calf: ["calves"],
+  left_calf: ["calves", "soleus", "tibialis"],
+  right_calf: ["calves", "soleus", "tibialis"],
 };
 
 /**

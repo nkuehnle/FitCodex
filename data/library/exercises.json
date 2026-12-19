@@ -19,7 +19,10 @@
 "front_delts",
 "triceps"
 ],
-"source": "liftbook"
+"source": "liftbook",
+"minor": [
+"triceps_long"
+]
 },
 {
 "slug": "close-grip-bench-press-barbell",
@@ -36,7 +39,8 @@
 ],
 "secondary": [
 "front_delts",
-"upper_chest"
+"upper_chest",
+"triceps_long"
 ],
 "source": "liftbook"
 },
@@ -57,7 +61,10 @@
 "triceps",
 "lower_chest"
 ],
-"source": "liftbook"
+"source": "liftbook",
+"minor": [
+"triceps_long"
+]
 },
 {
 "slug": "decline-bench-press-barbell",
@@ -73,7 +80,10 @@
 "triceps",
 "front_delts"
 ],
-"source": "liftbook"
+"source": "liftbook",
+"minor": [
+"triceps_long"
+]
 },
 {
 "slug": "floor-press-barbell",
@@ -87,7 +97,8 @@
 "triceps"
 ],
 "secondary": [
-"front_delts"
+"front_delts",
+"triceps_long"
 ],
 "source": "liftbook"
 },
@@ -109,7 +120,10 @@
 "front_delts",
 "triceps"
 ],
-"source": "liftbook"
+"source": "liftbook",
+"minor": [
+"triceps_long"
+]
 },
 {
 "slug": "incline-bench-press-dumbbell",
@@ -128,7 +142,10 @@
 "triceps",
 "lower_chest"
 ],
-"source": "liftbook"
+"source": "liftbook",
+"minor": [
+"triceps_long"
+]
 },
 {
 "slug": "decline-bench-press-dumbbell",
@@ -144,7 +161,10 @@
 "triceps",
 "front_delts"
 ],
-"source": "liftbook"
+"source": "liftbook",
+"minor": [
+"triceps_long"
+]
 },
 {
 "slug": "squeeze-press-dumbbell",
@@ -164,7 +184,10 @@
 "triceps",
 "front_delts"
 ],
-"source": "liftbook"
+"source": "liftbook",
+"minor": [
+"triceps_long"
+]
 },
 {
 "slug": "bench-press-smith-machine",
@@ -183,7 +206,10 @@
 "front_delts",
 "triceps"
 ],
-"source": "liftbook"
+"source": "liftbook",
+"minor": [
+"triceps_long"
+]
 },
 {
 "slug": "incline-bench-press-smith-machine",
@@ -202,7 +228,10 @@
 "triceps",
 "lower_chest"
 ],
-"source": "liftbook"
+"source": "liftbook",
+"minor": [
+"triceps_long"
+]
 },
 {
 "slug": "bench-press-cable",
@@ -221,7 +250,10 @@
 "front_delts",
 "triceps"
 ],
-"source": "liftbook"
+"source": "liftbook",
+"minor": [
+"triceps_long"
+]
 },
 {
 "slug": "chest-press-machine",
@@ -241,7 +273,10 @@
 "front_delts",
 "triceps"
 ],
-"source": "liftbook"
+"source": "liftbook",
+"minor": [
+"triceps_long"
+]
 },
 {
 "slug": "incline-chest-press-machine",
@@ -260,7 +295,10 @@
 "triceps",
 "lower_chest"
 ],
-"source": "liftbook"
+"source": "liftbook",
+"minor": [
+"triceps_long"
+]
 },
 {
 "slug": "decline-chest-press-machine",
@@ -276,7 +314,10 @@
 "triceps",
 "front_delts"
 ],
-"source": "liftbook"
+"source": "liftbook",
+"minor": [
+"triceps_long"
+]
 },
 {
 "slug": "landmine-press",
@@ -295,7 +336,10 @@
 "triceps",
 "obliques"
 ],
-"source": "liftbook"
+"source": "liftbook",
+"minor": [
+"triceps_long"
+]
 },
 {
 "slug": "push-up",
@@ -317,7 +361,8 @@
 ],
 "source": "liftbook",
 "minor": [
-"upper_chest"
+"upper_chest",
+"triceps_long"
 ]
 },
 {
@@ -337,7 +382,8 @@
 "source": "liftbook",
 "minor": [
 "upper_chest",
-"abs"
+"abs",
+"triceps_long"
 ]
 },
 {
@@ -358,7 +404,8 @@
 ],
 "source": "liftbook",
 "minor": [
-"abs"
+"abs",
+"triceps_long"
 ]
 },
 {
@@ -377,7 +424,8 @@
 "triceps"
 ],
 "secondary": [
-"front_delts"
+"front_delts",
+"triceps_long"
 ],
 "source": "liftbook"
 },
@@ -395,7 +443,8 @@
 "triceps"
 ],
 "secondary": [
-"front_delts"
+"front_delts",
+"triceps_long"
 ],
 "source": "liftbook"
 },
@@ -560,7 +609,7 @@
 "lower_chest"
 ],
 "secondary": [
-"triceps"
+"triceps_long"
 ],
 "source": "liftbook"
 },
@@ -585,7 +634,8 @@
 ],
 "source": "liftbook",
 "minor": [
-"traps"
+"traps",
+"triceps_long"
 ]
 },
 {
@@ -607,7 +657,8 @@
 "source": "liftbook",
 "minor": [
 "traps",
-"upper_chest"
+"upper_chest",
+"triceps_long"
 ]
 },
 {
@@ -631,7 +682,8 @@
 "source": "liftbook",
 "minor": [
 "traps",
-"upper_chest"
+"upper_chest",
+"triceps_long"
 ]
 },
 {
@@ -653,7 +705,8 @@
 "source": "liftbook",
 "minor": [
 "traps",
-"upper_chest"
+"upper_chest",
+"triceps_long"
 ]
 },
 {
@@ -676,7 +729,8 @@
 "source": "liftbook",
 "minor": [
 "traps",
-"upper_chest"
+"upper_chest",
+"triceps_long"
 ]
 },
 {
@@ -698,7 +752,8 @@
 "source": "liftbook",
 "minor": [
 "traps",
-"upper_chest"
+"upper_chest",
+"triceps_long"
 ]
 },
 {
@@ -720,7 +775,8 @@
 "source": "liftbook",
 "minor": [
 "traps",
-"upper_chest"
+"upper_chest",
+"triceps_long"
 ]
 },
 {
@@ -742,7 +798,8 @@
 "source": "liftbook",
 "minor": [
 "traps",
-"upper_chest"
+"upper_chest",
+"triceps_long"
 ]
 },
 {
@@ -764,7 +821,8 @@
 "source": "liftbook",
 "minor": [
 "traps",
-"upper_chest"
+"upper_chest",
+"triceps_long"
 ]
 },
 {
@@ -786,7 +844,8 @@
 ],
 "source": "liftbook",
 "minor": [
-"traps"
+"traps",
+"triceps_long"
 ]
 },
 {
@@ -807,7 +866,8 @@
 "minor": [
 "traps",
 "upper_chest",
-"abs"
+"abs",
+"triceps_long"
 ]
 },
 {
@@ -830,7 +890,8 @@
 "source": "liftbook",
 "minor": [
 "upper_chest",
-"abs"
+"abs",
+"triceps_long"
 ]
 },
 {
@@ -1404,8 +1465,8 @@
 "lats"
 ],
 "secondary": [
-"triceps",
-"rear_delts"
+"rear_delts",
+"triceps_long"
 ],
 "source": "liftbook"
 },
@@ -2370,7 +2431,8 @@
 "minor": [
 "calves",
 "abs",
-"upper_back"
+"upper_back",
+"soleus"
 ]
 },
 {
@@ -2395,7 +2457,8 @@
 "minor": [
 "hamstrings",
 "calves",
-"lower_back"
+"lower_back",
+"soleus"
 ]
 },
 {
@@ -2418,7 +2481,8 @@
 "minor": [
 "calves",
 "abs",
-"upper_back"
+"upper_back",
+"soleus"
 ]
 },
 {
@@ -2441,7 +2505,8 @@
 "hamstrings",
 "calves",
 "abs",
-"upper_back"
+"upper_back",
+"soleus"
 ]
 },
 {
@@ -2463,7 +2528,8 @@
 "source": "liftbook",
 "minor": [
 "hamstrings",
-"calves"
+"calves",
+"soleus"
 ]
 },
 {
@@ -2487,7 +2553,8 @@
 "minor": [
 "hamstrings",
 "calves",
-"lower_back"
+"lower_back",
+"soleus"
 ]
 },
 {
@@ -2509,7 +2576,8 @@
 "minor": [
 "hamstrings",
 "calves",
-"lower_back"
+"lower_back",
+"soleus"
 ]
 },
 {
@@ -2531,7 +2599,8 @@
 "source": "liftbook",
 "minor": [
 "hamstrings",
-"calves"
+"calves",
+"soleus"
 ]
 },
 {
@@ -2553,7 +2622,8 @@
 "source": "liftbook",
 "minor": [
 "hamstrings",
-"calves"
+"calves",
+"soleus"
 ]
 },
 {
@@ -2575,7 +2645,8 @@
 "source": "liftbook",
 "minor": [
 "hamstrings",
-"calves"
+"calves",
+"soleus"
 ]
 },
 {
@@ -2598,7 +2669,8 @@
 ],
 "source": "liftbook",
 "minor": [
-"calves"
+"calves",
+"soleus"
 ]
 },
 {
@@ -2618,7 +2690,8 @@
 "source": "liftbook",
 "minor": [
 "hamstrings",
-"calves"
+"calves",
+"soleus"
 ]
 },
 {
@@ -2640,7 +2713,8 @@
 "minor": [
 "hamstrings",
 "calves",
-"lower_back"
+"lower_back",
+"soleus"
 ]
 },
 {
@@ -2662,7 +2736,8 @@
 "source": "liftbook",
 "minor": [
 "hamstrings",
-"calves"
+"calves",
+"soleus"
 ]
 },
 {
@@ -2684,7 +2759,8 @@
 "minor": [
 "hamstrings",
 "calves",
-"lower_back"
+"lower_back",
+"soleus"
 ]
 },
 {
@@ -2735,7 +2811,8 @@
 "source": "liftbook",
 "minor": [
 "abductors",
-"calves"
+"calves",
+"soleus"
 ]
 },
 {
@@ -2758,7 +2835,8 @@
 "source": "liftbook",
 "minor": [
 "abductors",
-"calves"
+"calves",
+"soleus"
 ]
 },
 {
@@ -2781,7 +2859,8 @@
 "source": "liftbook",
 "minor": [
 "abductors",
-"calves"
+"calves",
+"soleus"
 ]
 },
 {
@@ -2802,7 +2881,8 @@
 "source": "liftbook",
 "minor": [
 "abductors",
-"calves"
+"calves",
+"soleus"
 ]
 },
 {
@@ -2825,7 +2905,8 @@
 "minor": [
 "abductors",
 "calves",
-"hamstrings"
+"hamstrings",
+"soleus"
 ]
 },
 {
@@ -2850,7 +2931,8 @@
 "source": "liftbook",
 "minor": [
 "calves",
-"abductors"
+"abductors",
+"soleus"
 ]
 },
 {
@@ -2871,7 +2953,8 @@
 "source": "liftbook",
 "minor": [
 "calves",
-"abductors"
+"abductors",
+"soleus"
 ]
 },
 {
@@ -2892,7 +2975,8 @@
 "minor": [
 "hamstrings",
 "calves",
-"abductors"
+"abductors",
+"soleus"
 ]
 },
 {
@@ -2915,7 +2999,8 @@
 "source": "liftbook",
 "minor": [
 "abductors",
-"calves"
+"calves",
+"soleus"
 ]
 },
 {
@@ -3119,7 +3204,9 @@
 "primary": [
 "calves"
 ],
-"secondary": [],
+"secondary": [
+"soleus"
+],
 "source": "liftbook"
 },
 {
@@ -3134,7 +3221,9 @@
 "primary": [
 "calves"
 ],
-"secondary": [],
+"secondary": [
+"soleus"
+],
 "source": "liftbook"
 },
 {
@@ -3147,7 +3236,9 @@
 "primary": [
 "calves"
 ],
-"secondary": [],
+"secondary": [
+"soleus"
+],
 "source": "liftbook"
 },
 {
@@ -3162,7 +3253,9 @@
 "primary": [
 "calves"
 ],
-"secondary": [],
+"secondary": [
+"soleus"
+],
 "source": "liftbook"
 },
 {
@@ -3176,10 +3269,13 @@
 "pattern": "isolation",
 "kind": "weight_reps",
 "primary": [
-"calves"
+"soleus"
 ],
 "secondary": [],
-"source": "liftbook"
+"source": "liftbook",
+"minor": [
+"calves"
+]
 },
 {
 "slug": "calf-press-on-leg-press",
@@ -3194,7 +3290,9 @@
 "primary": [
 "calves"
 ],
-"secondary": [],
+"secondary": [
+"soleus"
+],
 "source": "liftbook"
 },
 {
@@ -3207,7 +3305,9 @@
 "primary": [
 "calves"
 ],
-"secondary": [],
+"secondary": [
+"soleus"
+],
 "source": "liftbook"
 },
 {
@@ -3220,7 +3320,7 @@
 "pattern": "isolation",
 "kind": "bodyweight_reps",
 "primary": [
-"calves"
+"tibialis"
 ],
 "secondary": [],
 "source": "liftbook"
@@ -3498,7 +3598,9 @@
 "primary": [
 "triceps"
 ],
-"secondary": [],
+"secondary": [
+"triceps_long"
+],
 "source": "liftbook"
 },
 {
@@ -3514,7 +3616,9 @@
 "primary": [
 "triceps"
 ],
-"secondary": [],
+"secondary": [
+"triceps_long"
+],
 "source": "liftbook"
 },
 {
@@ -3529,7 +3633,9 @@
 "primary": [
 "triceps"
 ],
-"secondary": [],
+"secondary": [
+"triceps_long"
+],
 "source": "liftbook"
 },
 {
@@ -3542,7 +3648,9 @@
 "primary": [
 "triceps"
 ],
-"secondary": [],
+"secondary": [
+"triceps_long"
+],
 "source": "liftbook"
 },
 {
@@ -3557,7 +3665,8 @@
 "pattern": "isolation",
 "kind": "weight_reps",
 "primary": [
-"triceps"
+"triceps",
+"triceps_long"
 ],
 "secondary": [],
 "source": "liftbook"
@@ -3573,7 +3682,8 @@
 "pattern": "isolation",
 "kind": "weight_reps",
 "primary": [
-"triceps"
+"triceps",
+"triceps_long"
 ],
 "secondary": [],
 "source": "liftbook"
@@ -3586,7 +3696,8 @@
 "pattern": "isolation",
 "kind": "weight_reps",
 "primary": [
-"triceps"
+"triceps",
+"triceps_long"
 ],
 "secondary": [],
 "source": "liftbook"
@@ -3603,7 +3714,9 @@
 "primary": [
 "triceps"
 ],
-"secondary": [],
+"secondary": [
+"triceps_long"
+],
 "source": "liftbook"
 },
 {
@@ -3617,7 +3730,8 @@
 "pattern": "isolation",
 "kind": "weight_reps",
 "primary": [
-"triceps"
+"triceps",
+"triceps_long"
 ],
 "secondary": [],
 "source": "liftbook"
@@ -3630,7 +3744,8 @@
 "pattern": "isolation",
 "kind": "weight_reps",
 "primary": [
-"triceps"
+"triceps",
+"triceps_long"
 ],
 "secondary": [],
 "source": "liftbook"
@@ -3647,7 +3762,9 @@
 "primary": [
 "triceps"
 ],
-"secondary": [],
+"secondary": [
+"triceps_long"
+],
 "source": "liftbook"
 },
 {
@@ -3660,7 +3777,9 @@
 "primary": [
 "triceps"
 ],
-"secondary": [],
+"secondary": [
+"triceps_long"
+],
 "source": "liftbook"
 },
 {
@@ -3675,7 +3794,8 @@
 ],
 "secondary": [
 "front_delts",
-"lower_chest"
+"lower_chest",
+"triceps_long"
 ],
 "source": "liftbook"
 },
@@ -3691,7 +3811,8 @@
 ],
 "secondary": [
 "lower_chest",
-"front_delts"
+"front_delts",
+"triceps_long"
 ],
 "source": "liftbook"
 },
@@ -3706,7 +3827,8 @@
 "triceps"
 ],
 "secondary": [
-"lower_chest"
+"lower_chest",
+"triceps_long"
 ],
 "source": "liftbook"
 },
@@ -3842,7 +3964,8 @@
 "source": "liftbook",
 "minor": [
 "upper_back",
-"calves"
+"calves",
+"soleus"
 ]
 },
 {
@@ -3864,7 +3987,8 @@
 "source": "liftbook",
 "minor": [
 "upper_back",
-"calves"
+"calves",
+"soleus"
 ]
 },
 {
@@ -3980,7 +4104,8 @@
 "abs"
 ],
 "secondary": [
-"obliques"
+"obliques",
+"hip_flexors"
 ],
 "source": "liftbook"
 },
@@ -3994,7 +4119,8 @@
 "pattern": "core",
 "kind": "bodyweight_reps",
 "primary": [
-"abs"
+"abs",
+"hip_flexors"
 ],
 "secondary": [
 "obliques"
@@ -4009,7 +4135,8 @@
 "pattern": "core",
 "kind": "bodyweight_reps",
 "primary": [
-"abs"
+"abs",
+"hip_flexors"
 ],
 "secondary": [
 "obliques",
@@ -4028,7 +4155,8 @@
 "pattern": "core",
 "kind": "bodyweight_reps",
 "primary": [
-"abs"
+"abs",
+"hip_flexors"
 ],
 "secondary": [
 "obliques"
@@ -4049,7 +4177,8 @@
 "pattern": "core",
 "kind": "bodyweight_reps",
 "primary": [
-"abs"
+"abs",
+"hip_flexors"
 ],
 "secondary": [
 "obliques"
@@ -4066,7 +4195,8 @@
 "pattern": "core",
 "kind": "bodyweight_reps",
 "primary": [
-"abs"
+"abs",
+"hip_flexors"
 ],
 "secondary": [],
 "source": "liftbook",
@@ -4091,7 +4221,10 @@
 "lats",
 "obliques"
 ],
-"source": "liftbook"
+"source": "liftbook",
+"minor": [
+"hip_flexors"
+]
 },
 {
 "slug": "stability-ball-rollout",
@@ -4129,7 +4262,10 @@
 "secondary": [
 "obliques"
 ],
-"source": "liftbook"
+"source": "liftbook",
+"minor": [
+"hip_flexors"
+]
 },
 {
 "slug": "plank",
@@ -4240,7 +4376,10 @@
 "obliques"
 ],
 "secondary": [],
-"source": "liftbook"
+"source": "liftbook",
+"minor": [
+"hip_flexors"
+]
 },
 {
 "slug": "oblique-crunch",
@@ -4270,7 +4409,10 @@
 "abs"
 ],
 "secondary": [],
-"source": "liftbook"
+"source": "liftbook",
+"minor": [
+"hip_flexors"
+]
 },
 {
 "slug": "mountain-climber",
@@ -4284,7 +4426,8 @@
 ],
 "secondary": [
 "front_delts",
-"quads"
+"quads",
+"hip_flexors"
 ],
 "source": "liftbook",
 "minor": [
@@ -4299,7 +4442,8 @@
 "pattern": "core",
 "kind": "bodyweight_reps",
 "primary": [
-"abs"
+"abs",
+"hip_flexors"
 ],
 "secondary": [
 "lats",
@@ -4394,7 +4538,8 @@
 "source": "liftbook",
 "minor": [
 "forearm_flexors",
-"calves"
+"calves",
+"soleus"
 ]
 },
 {
@@ -4417,7 +4562,8 @@
 "source": "liftbook",
 "minor": [
 "forearm_flexors",
-"calves"
+"calves",
+"soleus"
 ]
 },
 {
@@ -4440,7 +4586,9 @@
 "source": "liftbook",
 "minor": [
 "forearm_flexors",
-"calves"
+"calves",
+"triceps_long",
+"soleus"
 ]
 },
 {
@@ -4463,7 +4611,8 @@
 "source": "liftbook",
 "minor": [
 "forearm_flexors",
-"calves"
+"calves",
+"soleus"
 ]
 },
 {
@@ -4484,7 +4633,8 @@
 "source": "liftbook",
 "minor": [
 "side_delts",
-"abs"
+"abs",
+"triceps_long"
 ]
 },
 {
@@ -4505,7 +4655,8 @@
 "source": "liftbook",
 "minor": [
 "side_delts",
-"abs"
+"abs",
+"triceps_long"
 ]
 },
 {
@@ -4543,7 +4694,8 @@
 "source": "liftbook",
 "minor": [
 "forearm_flexors",
-"calves"
+"calves",
+"soleus"
 ]
 },
 {
@@ -4586,7 +4738,8 @@
 "source": "liftbook",
 "minor": [
 "hamstrings",
-"abs"
+"abs",
+"soleus"
 ]
 },
 {
@@ -5372,6 +5525,7 @@
 "pattern": "isolation",
 "kind": "weight_reps",
 "primary": [
+"triceps_long",
 "triceps"
 ],
 "secondary": [],
@@ -5563,7 +5717,7 @@
 "pattern": "isolation",
 "kind": "weight_reps",
 "primary": [
-"calves"
+"soleus"
 ],
 "secondary": [],
 "source": "free-exercise-db"
@@ -5781,7 +5935,7 @@
 "secondary": [
 "lower_chest",
 "front_delts",
-"triceps"
+"triceps_long"
 ],
 "source": "free-exercise-db"
 },
@@ -5798,7 +5952,7 @@
 "secondary": [
 "lats",
 "front_delts",
-"triceps"
+"triceps_long"
 ],
 "source": "free-exercise-db"
 },
@@ -6324,6 +6478,7 @@
 "pattern": "isolation",
 "kind": "weight_reps",
 "primary": [
+"triceps_long",
 "triceps"
 ],
 "secondary": [],
@@ -6378,6 +6533,7 @@
 "pattern": "isolation",
 "kind": "weight_reps",
 "primary": [
+"triceps_long",
 "triceps"
 ],
 "secondary": [],
@@ -7095,6 +7251,7 @@
 "pattern": "horizontal_push",
 "kind": "weight_reps",
 "primary": [
+"triceps_long",
 "triceps"
 ],
 "secondary": [
@@ -7635,7 +7792,7 @@
 "pattern": "isolation",
 "kind": "weight_reps",
 "primary": [
-"calves"
+"soleus"
 ],
 "secondary": [],
 "source": "free-exercise-db"
@@ -7727,6 +7884,7 @@
 "pattern": "isolation",
 "kind": "weight_reps",
 "primary": [
+"triceps_long",
 "triceps"
 ],
 "secondary": [
@@ -8099,7 +8257,7 @@
 "secondary": [
 "lats",
 "front_delts",
-"triceps"
+"triceps_long"
 ],
 "source": "free-exercise-db"
 },
@@ -9007,6 +9165,7 @@
 "kind": "weight_reps",
 "primary": [
 "front_delts",
+"triceps_long",
 "triceps"
 ],
 "secondary": [
@@ -9059,6 +9218,7 @@
 "pattern": "isolation",
 "kind": "weight_reps",
 "primary": [
+"triceps_long",
 "triceps"
 ],
 "secondary": [
@@ -9722,6 +9882,7 @@
 "pattern": "isolation",
 "kind": "weight_reps",
 "primary": [
+"triceps_long",
 "triceps"
 ],
 "secondary": [],
@@ -9735,6 +9896,7 @@
 "pattern": "isolation",
 "kind": "weight_reps",
 "primary": [
+"triceps_long",
 "triceps"
 ],
 "secondary": [],
@@ -9748,6 +9910,7 @@
 "pattern": "isolation",
 "kind": "weight_reps",
 "primary": [
+"triceps_long",
 "triceps"
 ],
 "secondary": [
@@ -9875,6 +10038,7 @@
 "pattern": "isolation",
 "kind": "weight_reps",
 "primary": [
+"triceps_long",
 "triceps"
 ],
 "secondary": [],
@@ -12332,6 +12496,7 @@
 "pattern": "isolation",
 "kind": "weight_reps",
 "primary": [
+"triceps_long",
 "triceps"
 ],
 "secondary": [],
@@ -12742,6 +12907,7 @@
 "pattern": "isolation",
 "kind": "weight_reps",
 "primary": [
+"triceps_long",
 "triceps"
 ],
 "secondary": [],
@@ -13335,6 +13501,7 @@
 "pattern": "isolation",
 "kind": "weight_reps",
 "primary": [
+"triceps_long",
 "triceps"
 ],
 "secondary": [
@@ -13505,7 +13672,7 @@
 "secondary": [
 "lats",
 "front_delts",
-"triceps"
+"triceps_long"
 ],
 "source": "free-exercise-db"
 },
@@ -13792,6 +13959,7 @@
 "pattern": "isolation",
 "kind": "weight_reps",
 "primary": [
+"triceps_long",
 "triceps"
 ],
 "secondary": [],
@@ -14179,7 +14347,7 @@
 ],
 "secondary": [
 "front_delts",
-"triceps"
+"triceps_long"
 ],
 "source": "free-exercise-db"
 },
