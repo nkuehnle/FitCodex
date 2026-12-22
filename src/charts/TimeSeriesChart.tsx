@@ -122,6 +122,11 @@ function storedSpan(chart: string): number | null {
   }
 }
 
+/** The smoothing a chart (by title) uses for a series of this many points. */
+export function chartSpan(chart: string, points: number): number {
+  return Math.min(spanMax(points), storedSpan(chart) ?? autoSpan(points));
+}
+
 /** The Phases checkbox, remembered per chart. */
 const PHASES_KEY = "fitledger.chart.phases";
 function storedPhases(chart: string): boolean {

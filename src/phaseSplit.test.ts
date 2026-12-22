@@ -35,9 +35,14 @@ describe("phaseSplit", () => {
     expect(phaseSplit("2026-01-01", null, now, m, [], w.slice(0, 1), "male", 180)).toBeNull();
   });
 
-  it("needs readings three weeks apart, inside the stretch", () => {
-    const scans = [scan("2026-01-05 09:00:00", 80, 15), scan("2026-01-15 09:00:00", 80.5, 15.1)];
+  it("needs readings in two different weeks, one each is enough, inside the stretch", () => {
+    const scans = [scan("2026-01-05 09:00:00", 80, 15), scan("2026-01-10 09:00:00", 80.5, 15.1)];
     expect(phaseSplit("2026-01-01", "2026-04-30", now, [], scans, [], "male", 180)).toBeNull();
+    scans.push(scan("2026-01-12 09:00:00", 81, 15));
+    const r = phaseSplit("2026-01-01", "2026-04-30", now, [], scans, [], "male", 180)!;
+    // Under two weeks apart: no reading counts at both ends.
+    expect(r.n).toEqual([1, 2]);
+    expect(r.weightKg).toBeCloseTo(0.75, 6);
     const far = [scan("2025-06-01 09:00:00", 78, 15), scan("2026-04-20 09:00:00", 85, 16)];
     expect(phaseSplit("2026-01-01", "2026-04-30", now, [], far, [], "male", 180)).toBeNull();
   });
@@ -63,9 +68,28 @@ describe("phaseSplit", () => {
   });
 
   it("never mixes devices", () => {
-    // An InBody scan at the start and Arboleaf at the end: neither alone spans three weeks.
+    // An InBody scan at the start and Arboleaf at the end: only Arboleaf has two readings a week apart.
     const scans = [scan("2026-11-01 09:00:00", 80, 15), arb(day(20), { weight_kg: 81, pbf: 20 }), arb(day(27), { weight_kg: 81, pbf: 20 })];
-    expect(phaseSplit("2026-11-01", null, new Date(2026, 11, 1), [], scans, [], "male", 180)).toBeNull();
+    const r = phaseSplit("2026-11-01", null, new Date(2026, 11, 1), [], scans, [], "male", 180)!;
+    expect(r.source).toBe("arboleaf");
+    expect(r.weightKg).toBeCloseTo(0, 6);
+  });
+
+  it("covers an open range, and leaves out readings outside it when told to", () => {
+    const scans = [scan("2025-06-01 09:00:00", 78, 15), scan("2025-12-25 09:00:00", 79, 15), scan("2026-04-20 09:00:00", 85, 16)];
+    const run = (start: string | null) => phaseSplit(start, null, now, [], scans, [], "male", 180, null, { edgeDays: 0 });
+    expect(run(null)!.weightKg).toBeCloseTo(7, 6);
+    expect(run("2026-01-01")).toBeNull();
+  });
+
+  it("can compare the ends of the trend, so an odd last reading counts for less", () => {
+    // Steady 80 → 82.9 kg at 15 % fat, then one reading 3 kg high.
+    const scans = Array.from({ length: 30 }, (_, i) => arb(day(i), { weight_kg: 80 + i * 0.1 + (i === 29 ? 3 : 0), pbf: 15 }));
+    const r = phaseSplit("2026-11-01", null, new Date(2026, 11, 1), [], scans, [], "male", 180, null, { trendSpan: () => 1 / 3 })!;
+    expect(r.readings).toBe(30);
+    expect(r.weightKg).toBeGreaterThan(2.9);
+    expect(r.weightKg).toBeLessThan(5.9);
+    expect(r.fatKg).toBeCloseTo(r.weightKg * 0.15, 6);
   });
 
   it("estimates fat from segment readings when the scale gives no fat", () => {

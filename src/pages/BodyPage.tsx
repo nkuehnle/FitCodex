@@ -2,7 +2,7 @@ import { calorieTargets, goalCorridors, phaseLines, type GoalStretch } from "../
 import { PhaseOverlay } from "../charts/PhaseOverlay";
 import * as d3 from "d3";
 import { ask } from "../components/Modal";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   api,
   type CsvMapping,
@@ -19,19 +19,21 @@ import {
   type WeighInRow,
 } from "../api";
 import { usePrefs } from "../App";
-import { RangePicker, inRange, today, useSavedRange, type Range } from "../charts/RangePicker";
-import { recentAverage, weekAverage } from "../bodyfat";
+import { RangePicker, inRange, presetRange, today, useSavedRange, type Range } from "../charts/RangePicker";
+import { bodyFatSeries, recentAverage, weekAverage } from "../bodyfat";
 import { expectedSegments, segmentalValues } from "../segmentalBia";
 import { TimeSeriesChart, type Band, type Point, type Series } from "../charts/TimeSeriesChart";
 import { SegmentMap, type SegmentView } from "../charts/BodyMap";
 import { useChartTheme, type ChartTheme } from "../charts/theme";
-import { BodyFatTab } from "../components/BodyFatTab";
+import { BodyCompCard, comparisons } from "../components/BodyCompCard";
+import { ProfileCard } from "../components/ProfileCard";
 import { Modal } from "../components/Modal";
 import { CompareCard, ProfileHint, Standing, useNormProfile } from "../components/Standing";
 import { ShareButton } from "../share/ShareDialog";
 import { formatDate, formatTime, nowLocal, parseLocal, toUnit } from "../format";
 import { GOAL_TEXT, goalStatus, type GoalInfo } from "../goal";
-import { PhaseSplitCard } from "../components/PhaseSplitCard";
+import type { Person } from "../phaseSplit";
+import { WeightWentCard } from "../components/WeightWentCard";
 import { IS_ANDROID, fileToBase64 } from "../platform";
 import { PendingWeighIns, QuickScaleButton, showValue, sourceName } from "../components/ScaleTools";
 import { RecoveryLine, RecoveryTab } from "../components/RecoveryTab";
@@ -40,7 +42,7 @@ import { isPumped, pumpRatio } from "../pump";
 const KG_PER_LB = 0.45359237;
 type Mode = "data" | "charts";
 const DATA_TABS = { weighins: "Weigh-ins", body: "Body", scans: "Scans", calories: "Calories" } as const;
-const CHART_TABS = { weight: "Weight & calories", body: "Body", recovery: "Recovery" } as const;
+const CHART_TABS = { weight: "Weight, calories & body comp", body: "Body", recovery: "Recovery" } as const;
 type DataTab = keyof typeof DATA_TABS;
 type ChartTab = keyof typeof CHART_TABS;
 
@@ -50,8 +52,8 @@ function resolve(path: string[]): { mode: Mode; tab: string; part?: string } {
   const [a, b, c] = path;
   if (a === "data") return { mode: "data", tab: b && b in DATA_TABS ? b : "weighins", part: c };
   if (a === "charts") {
-    // Earlier chart tabs: body comp and body parts are now Body, calories are under Weight.
-    const merged: Record<string, string> = { comp: "body", parts: "body", calories: "weight" };
+    // Earlier chart tabs: body parts are now Body; body comp and calories are under Weight.
+    const merged: Record<string, string> = { comp: "weight", parts: "body", calories: "weight" };
     const tab = b ? (merged[b] ?? b) : "weight";
     return { mode: "charts", tab: tab in CHART_TABS ? tab : "weight", part: c };
   }
@@ -125,21 +127,17 @@ export default function BodyPage({ path }: { path: string[] }) {
           )}
           {(tab as DataTab) === "body" && (
             <>
-              <BodyFatTab key={`f${rev}`} mode="data" />
+              <ProfileCard />
               <BodyPartsTab part={part} mode="data" />
             </>
           )}
-          {(tab as DataTab) === "scans" && <InBodyTab key={`s${rev}`} mode="data" />}
+          {(tab as DataTab) === "scans" && <InBodyTab key={`s${rev}`} />}
           {(tab as DataTab) === "calories" && <DietTab />}
         </>
       ) : (
         <>
-          {(tab as ChartTab) === "weight" && (
-            <>
-              <BodyweightTab key={rev} mode="charts" />
-            </>
-          )}
-          {(tab as ChartTab) === "body" && <BodyCharts part={part} rev={rev} />}
+          {(tab as ChartTab) === "weight" && <WeightCharts key={rev} />}
+          {(tab as ChartTab) === "body" && <BodyCharts part={part} />}
           {(tab as ChartTab) === "recovery" && <RecoveryTab />}
         </>
       )}
@@ -147,8 +145,110 @@ export default function BodyPage({ path }: { path: string[] }) {
   );
 }
 
-/** The Body charts, all over one chosen range. */
-function BodyCharts({ part, rev }: { part?: string; rev: number }) {
+/** Weight, calories and body composition, all over one chosen range. */
+function WeightCharts() {
+  const { unit } = usePrefs();
+  const [range, setRange] = useSavedRange("bodyweight");
+  const [phases, setPhases] = useState<Phase[]>([]);
+  const [goals, setGoals] = useState<GoalEntry[]>([]);
+  const [data, setData] = useState<{ rows: WeighInRow[]; scans: InBodyScan[]; measurements: MeasurementRow[]; fields: InBodyField[] } | null>(null);
+  const [person, setPerson] = useState<Person>({ sex: null, heightCm: null, age: null });
+  // Redraws when the mass plot's smoothing changes: "Where the weight went" can use it.
+  const [, setMassView] = useState<unknown>();
+  useEffect(() => {
+    api.listPhases().then(setPhases);
+    Promise.all([api.weighIns(true), api.analysisScans(), api.measurements(), api.inbodyFields()]).then(([rows, scans, measurements, fields]) =>
+      setData({ rows, scans, measurements, fields }),
+    );
+    Promise.all(["sex", "height_cm", "birth_year"].map((k) => api.getSetting(k))).then(([sex, height, year]) => {
+      const age = new Date().getFullYear() - Number(year);
+      setPerson({
+        sex: sex === "male" || sex === "female" ? sex : null,
+        heightCm: Number(height) || null,
+        age: year && age > 0 && age < 120 ? age : null,
+      });
+    });
+    const loadGoals = () => api.goalHistory().then(setGoals);
+    loadGoals();
+    window.addEventListener("goal-changed", loadGoals);
+    return () => window.removeEventListener("goal-changed", loadGoals);
+  }, []);
+  const bodyComp = useMemo(
+    () => data && bodyFatSeries(data.measurements, data.scans, data.rows, person.sex, person.heightCm),
+    [data, person],
+  );
+  return (
+    <>
+      <section className="card">
+        <RangePicker value={range} onChange={setRange} phases={phases} />
+      </section>
+      <BodyweightTab mode="charts" range={range} />
+      {data && bodyComp && (
+        <>
+          <BodyCompCard
+            s={bodyComp}
+            scans={data.scans}
+            fields={data.fields}
+            bands={bandsOf(phases)}
+            range={range}
+            needsProfile={!person.sex || !person.heightCm}
+            onMassView={setMassView}
+          />
+          <WeightWentCard range={range} goals={goals} rows={data.rows} scans={data.scans} measurements={data.measurements} person={person} />
+          <Segmental scans={data.scans} unit={unit} range={range} />
+          <PhaseCompare goals={goals} rows={data.rows} unit={unit} />
+          <WeightCompare rows={data.rows} scans={data.scans} s={bodyComp} />
+        </>
+      )}
+    </>
+  );
+}
+
+/** How your weight and body composition compare with other adults'. */
+function WeightCompare({ rows, scans, s }: { rows: WeighInRow[]; scans: InBodyScan[]; s: ReturnType<typeof bodyFatSeries> }) {
+  const { unit } = usePrefs();
+  const { who, heightCm, loaded } = useNormProfile();
+  // A recent average of your weigh-ins (each counts half as much per week older).
+  const recentKg = recentAverage(rows.map((r) => ({ t: parseLocal(r.at), v: r.weight_kg })));
+  const weight = recentKg == null ? [] : [recentKg];
+  const comp = heightCm ? comparisons(scans, s, heightCm) : [];
+  if (!loaded || !(weight.length || s.measured.length || s.navy.length)) return null;
+  return (
+    <CompareCard>
+      {who ? (
+        <>
+          {weight.length > 0 && (
+            <Standing metric="weight_kg" label="Weight" values={weight} who={who} show={(kg) => `${toUnit(kg, unit).toFixed(0)} ${unit}`} />
+          )}
+          {weight.length > 0 && heightCm && (
+            <Standing
+              metric="bmi"
+              label="BMI"
+              values={weight.map((kg) => kg / (heightCm / 100) ** 2)}
+              who={who}
+              show={(v) => v.toFixed(1)}
+              note="BMI can't tell muscle from fat; the body comp comparisons can."
+            />
+          )}
+          {comp.map((c) => (
+            <Standing key={c.metric} {...c} who={who} />
+          ))}
+          <p className="muted small">
+            Against US adults of your sex and {who.ages.length ? "chosen age groups" : "age"}: weight and BMI from CDC, 2015–2018
+            {comp.length > 0 &&
+              "; body composition measured by DXA scan. Scale and tape estimates read differently from DXA (often a few points lower body fat), so treat those as a rough guide"}
+            . Your dot is a recent average{comp.length > 0 && ", for body composition of your current scale's readings"}: each counts half as much for every week older.
+          </p>
+        </>
+      ) : (
+        <ProfileHint />
+      )}
+    </CompareCard>
+  );
+}
+
+/** The body measurement charts, over one chosen range. */
+function BodyCharts({ part }: { part?: string }) {
   const [range, setRange] = useSavedRange("body");
   const [phases, setPhases] = useState<Phase[]>([]);
   useEffect(() => {
@@ -159,15 +259,7 @@ function BodyCharts({ part, rev }: { part?: string; rev: number }) {
       <section className="card">
         <RangePicker value={range} onChange={setRange} phases={phases} />
       </section>
-      {part ? (
-        <BodyPartsTab part={part} mode="charts" range={range} />
-      ) : (
-        <>
-          <BodyFatTab key={`f${rev}`} mode="charts" range={range} />
-          <InBodyTab key={`s${rev}`} mode="charts" range={range} />
-          <BodyPartsTab mode="charts" range={range} />
-        </>
-      )}
+      <BodyPartsTab part={part} mode="charts" range={range} />
     </>
   );
 }
@@ -468,7 +560,7 @@ function BodyPartsTab({ part, mode, range }: { part?: string; mode: Mode; range?
       title,
       parts: ids.map((id) => parts.find((p) => p.id === id)).filter((p): p is BodyPart => !!p && rows.some((r) => r.part === p.id)),
     })).filter((g) => g.parts.length);
-    if (!groups.length) return null;
+    if (!groups.length) return parts.length ? <p className="empty">No body measurements yet. Log them under Data & metrics › Body.</p> : null;
     const group = groups.find((g) => g.title === partGroup) ?? groups[0];
     const shown = (v: number) => (inches ? v / 2.54 : v);
     // Each part is a line; readings taken pumped (within 6 h of training it) are its dots.
@@ -678,11 +770,10 @@ function bandsOf(phases: Phase[]): Band[] {
 
 // ---- Bodyweight ---------------------------------------------------------------------------------------
 
-function BodyweightTab({ mode }: { mode: Mode }) {
+function BodyweightTab({ mode, range = presetRange("all") }: { mode: Mode; range?: Range }) {
   const { unit } = usePrefs();
   const [rows, setRows] = useState<WeighInRow[]>([]);
   const [phases, setPhases] = useState<Phase[]>([]);
-  const [range, setRange] = useSavedRange("bodyweight");
   const [entry, setEntry] = useState("");
   const [hide, setHide] = useState(false);
   // Remembered on this device.
@@ -778,10 +869,6 @@ function BodyweightTab({ mode }: { mode: Mode }) {
   const last = regular[regular.length - 1];
   const change = first && last ? last.weight_kg - first.weight_kg : null;
   const weeks = first && last ? Math.max(1, (parseLocal(last.at).getTime() - parseLocal(first.at).getTime()) / (7 * 86400000)) : 1;
-  const { who, heightCm, loaded } = useNormProfile();
-  // A recent average of your weigh-ins (each counts half as much per week older).
-  const recentKg = recentAverage(rows.map((r) => ({ t: parseLocal(r.at), v: r.weight_kg })));
-  const compareKg = recentKg == null ? [] : [recentKg];
 
   async function add() {
     const v = Number(entry);
@@ -842,7 +929,6 @@ function BodyweightTab({ mode }: { mode: Mode }) {
           )}
         </div>
         <GoalRate rows={rows} unit={unit} />
-        <RangePicker value={range} onChange={setRange} phases={phases} />
         <div className="row small" style={{ marginTop: 0 }}>
           <label className="check">
             <input type="checkbox" checked={hide} onChange={(e) => setHide(e.target.checked)} /> Hide numbers
@@ -939,36 +1025,6 @@ function BodyweightTab({ mode }: { mode: Mode }) {
           )}
         </section>
       )}
-      <PhaseCompare goals={goals} rows={rows} unit={unit} />
-      {compareKg.length > 0 && loaded && (
-        <CompareCard>
-          {who ? (
-            <>
-              <Standing
-                metric="weight_kg"
-                label="Weight"
-                values={compareKg}
-                who={who}
-                show={(kg) => `${toUnit(kg, unit).toFixed(0)} ${unit}`}
-              />
-              {heightCm && (
-                <Standing
-                  metric="bmi"
-                  label="BMI"
-                  values={compareKg.map((kg) => kg / (heightCm / 100) ** 2)}
-                  who={who}
-                  show={(v) => v.toFixed(1)}
-                  note="BMI can't tell muscle from fat; the body comp comparisons can."
-                />
-              )}
-              <p className="muted small">Against US adults of your sex and age group (CDC, 2015–2018).</p>
-            </>
-          ) : (
-            <ProfileHint />
-          )}
-        </CompareCard>
-      )}
-      <PhaseSplitCard rows={rows} />
     </>
   );
 }
@@ -1306,13 +1362,11 @@ function Stat({ label, value }: { label: string; value: string }) {
 
 // ---- InBody -------------------------------------------------------------------------------------------
 
-/** Body-composition scans from every device: adding and importing them, and the list (data), or
- *  their charts (charts). */
-function InBodyTab({ mode, range }: { mode: Mode; range?: Range }) {
+/** Body-composition scans from every device: adding and importing them, and the list. */
+function InBodyTab() {
   const { unit } = usePrefs();
   const [fields, setFields] = useState<InBodyField[]>([]);
   const [scans, setScans] = useState<InBodyScan[]>([]);
-  const [phases, setPhases] = useState<Phase[]>([]);
   const [editing, setEditing] = useState<InBodyScan | null>(null);
   const [report, setReport] = useState<InBodyScan | null>(null);
   const [loaded, setLoaded] = useState(false);
@@ -1320,7 +1374,6 @@ function InBodyTab({ mode, range }: { mode: Mode; range?: Range }) {
   const [review, setReview] = useState<{ scan: InBodyScan; doubtful: string[] }[]>([]);
   const [reading, setReading] = useState<string | null>(null);
   const [csv, setCsv] = useState<{ text: string; preview: InBodyCsvPreview } | null>(null);
-  const [metric, setMetric] = useState("smm_kg");
   const [msg, setMsg] = useState<string | null>(null);
   const [profiles, setProfiles] = useState<ScaleProfile[]>([]);
   /** The device the import buttons are for. */
@@ -1342,7 +1395,6 @@ function InBodyTab({ mode, range }: { mode: Mode; range?: Range }) {
     load();
     loadProfiles();
     api.inbodyFields().then(setFields);
-    api.listPhases().then(setPhases);
   }, []);
   // The chosen device, else a Bluetooth scale (what you weigh in on at home), else the first.
   const profile = profiles.find((p) => p.id === profileId) ?? profiles.find((p) => p.bluetooth) ?? profiles[0];
@@ -1355,23 +1407,6 @@ function InBodyTab({ mode, range }: { mode: Mode; range?: Range }) {
     }
   };
   const sources = [...new Set(scans.map((s) => s.source ?? "inbody"))];
-
-  const conv = (f: InBodyField | undefined, v: number) => (f?.unit === "kg" ? toUnit(v, unit) : v);
-  const fieldOf = (c: string) => fields.find((f) => f.column === c);
-  const unitLabel = (f?: InBodyField) =>
-    !f ? "" : f.unit === "kg" ? unit : f.unit === "pct" ? "%" : f.unit === "l" ? "L" : f.unit === "kcal" ? "kcal" : "";
-  const unitLabel2 = (f?: InBodyField) => (f?.unit === "ohm" ? "Ω" : f?.unit === "bpm" ? "bpm" : f?.unit === "years" ? "years" : unitLabel(f));
-  // One line across every device's scans.
-  const series = (c: string): Series[] => [
-    {
-      id: c,
-      label: fieldOf(c)?.label ?? c,
-      points: scans.filter((s) => s.values[c] != null).map((s) => ({ t: parseLocal(s.measured_at_local), v: conv(fieldOf(c), s.values[c]) })) as Point[],
-    },
-  ];
-  const available = fields.filter(
-    (f) => scans.some((s) => s.values[f.column] != null) && !f.column.startsWith("lean_") && !f.column.startsWith("fat_"),
-  );
 
   async function onFile(file?: File) {
     if (!file) return;
@@ -1461,36 +1496,6 @@ function InBodyTab({ mode, range }: { mode: Mode; range?: Range }) {
     setFlagged(next?.doubtful ?? []);
     setReview(rest);
   };
-
-  if (mode === "charts")
-    return !loaded ? null : scans.length === 0 ? (
-      <p className="empty">No scans yet. Add them under Data & metrics › Scans.</p>
-    ) : (
-      <>
-        <section className="card">
-          <div className="title-row">
-            <h2 className="section-title">Body composition: any metric</h2>
-            <ShareButton kind="inbody" />
-          </div>
-          <select className="select" value={metric} onChange={(e) => setMetric(e.target.value)}>
-            {available.map((f) => (
-              <option key={f.column} value={f.column}>
-                {f.label}
-              </option>
-            ))}
-          </select>
-          <TimeSeriesChart
-            title={fieldOf(metric)?.label ?? metric}
-            series={series(metric)}
-            unit={unitLabel2(fieldOf(metric))}
-            bands={bandsOf(phases)}
-            height={220}
-            range={range}
-          />
-        </section>
-        <Segmental scans={scans} unit={unit} range={range} />
-      </>
-    );
 
   return (
     <>
