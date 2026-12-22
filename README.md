@@ -116,7 +116,7 @@ from **Settings → Import, export & backup → Restore…**.
 
 ### Body
 
-Measure has two tabs: **Charts** (weight and calories, body composition and body parts, recovery)
+Measure has two tabs: **Charts** (weight, calories and body composition; body parts; recovery)
 and **Data & metrics** (weigh-ins and your goal, your profile and body measurements, scans,
 calories).
 
