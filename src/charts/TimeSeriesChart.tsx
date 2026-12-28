@@ -87,6 +87,8 @@ export interface TimeSeriesProps {
   fontScale?: number;
   /** Card title when the chart is shared as an image (defaults to the first series' label). */
   title?: string;
+  /** What its smoothing and phase choices are remembered under, when not the title. */
+  settingsKey?: string;
   /** Show a Share button (off where the card already shares this chart). */
   share?: boolean;
   /** Only points in this range are drawn. */
@@ -139,8 +141,8 @@ function storedPhases(chart: string): boolean {
 
 const DAY = 86_400_000;
 
-/** Which chart this is, for remembering its smoothing: its title, else its series. */
-const chartKey = (p: TimeSeriesProps) => p.title ?? p.series.map((s) => s.label).join("+");
+/** Which chart this is, for remembering its smoothing: its settings key, its title, else its series. */
+const chartKey = (p: TimeSeriesProps) => p.settingsKey ?? p.title ?? p.series.map((s) => s.label).join("+");
 
 export function TimeSeriesChart(all: TimeSeriesProps) {
   const { range, ...rest } = all;

@@ -143,7 +143,7 @@ calories).
   that might be someone else's waits for **That's me / Not me**: weigh-ins the scale kept while no
   phone was connected, and Health Connect weigh-ins far from your recent weight.
 - **How you compare:** percentiles against people of your sex and age for body fat, fat mass and
-  lean mass indexes (US body-scan reference data, the same kind InBody shows), weight, BMI, waist
+  fat-free mass (FFMI) indexes (US body-scan reference data, the same kind InBody shows), weight, BMI, waist
   and upper arm. Each shows a strip with where you started and where you are now.
 - **Calories and protein (optional):** energy balance from your weight trend and an adaptive
   TDEE estimate.

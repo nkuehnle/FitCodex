@@ -25,7 +25,7 @@ import { expectedSegments, segmentalValues } from "../segmentalBia";
 import { TimeSeriesChart, type Band, type Point, type Series } from "../charts/TimeSeriesChart";
 import { SegmentMap, type SegmentView } from "../charts/BodyMap";
 import { useChartTheme, type ChartTheme } from "../charts/theme";
-import { BodyCompCard, comparisons } from "../components/BodyCompCard";
+import { BodyCompCard, UnitToggle, comparisons } from "../components/BodyCompCard";
 import { ProfileCard } from "../components/ProfileCard";
 import { Modal } from "../components/Modal";
 import { CompareCard, ProfileHint, Standing, useNormProfile } from "../components/Standing";
@@ -38,6 +38,7 @@ import { IS_ANDROID, fileToBase64 } from "../platform";
 import { PendingWeighIns, QuickScaleButton, showValue, sourceName } from "../components/ScaleTools";
 import { RecoveryLine, RecoveryTab } from "../components/RecoveryTab";
 import { isPumped, pumpRatio } from "../pump";
+import { useStored } from "../useStored";
 
 const KG_PER_LB = 0.45359237;
 type Mode = "data" | "charts";
@@ -1637,6 +1638,7 @@ const REGIONS = {
 function Segmental({ scans, unit, range }: { scans: InBodyScan[]; unit: "kg" | "lb"; range?: Range }) {
   const screen = useChartTheme();
   const [trendRegion, setTrendRegion] = useState<keyof typeof REGIONS>("arms");
+  const [trendPct, setTrendPct] = useStored("fitledger.body.segPercent", false);
   const [view, setView] = useState<SegmentView>(() => (localStorage.getItem(SEG_VIEW_KEY) as SegmentView) || "both");
   const pickView = (v: SegmentView) => {
     localStorage.setItem(SEG_VIEW_KEY, v);
@@ -1779,6 +1781,13 @@ function Segmental({ scans, unit, range }: { scans: InBodyScan[]; unit: "kg" | "
   // measured and estimated readings are separate series. When both sides are the same (estimated
   // fat is split evenly) they're one line.
   const segsOf = REGIONS[trendRegion].segs;
+  // As a mass, or as a % of the expected value (the scan's own %, or worked out for estimates).
+  const pctOf = (x: InBodyScan, kind: (typeof KINDS)[number], seg: string): number | null => {
+    if (!estimated.has(x)) return x.values[`${kind}_${seg}_pct`] ?? null;
+    return person ? (kgOf(x, kind, seg) / expectedSegments(person, kind).kg[seg]) * 100 : null;
+  };
+  const canPct = withData.some((x) => KINDS.some((k) => segsOf.some((seg) => pctOf(x, k, seg) != null)));
+  const inPct = trendPct && canPct;
   const trend: Series[] = KINDS.flatMap((kind) =>
     [false, true].flatMap((est) => {
       const series = segsOf.map((seg, i) => ({
@@ -1788,7 +1797,8 @@ function Segmental({ scans, unit, range }: { scans: InBodyScan[]; unit: "kg" | "
         style: est ? undefined : ("points" as const),
         points: withData
           .filter((x) => estimated.has(x) === est && kgOf(x, kind, seg) != null && (!range || inRange(x.measured_at_local, range)))
-          .map((x) => ({ t: parseLocal(x.measured_at_local), v: toUnit(kgOf(x, kind, seg), unit) })),
+          .map((x) => ({ t: parseLocal(x.measured_at_local), v: inPct ? pctOf(x, kind, seg) : toUnit(kgOf(x, kind, seg), unit) }))
+          .filter((p): p is Point => p.v != null),
       }));
       const same = series.length === 2 && series[0].points.length === series[1].points.length && series[0].points.every((p, i) => p.v === series[1].points[i].v);
       return same ? [{ ...series[0], label: `${kind === "lean" ? "Lean" : "Fat"}, each side${est ? "" : " (scans)"}` }] : series;
@@ -1832,8 +1842,10 @@ function Segmental({ scans, unit, range }: { scans: InBodyScan[]; unit: "kg" | "
             </option>
           ))}
         </select>
+        {canPct && <UnitToggle raw={unit} pct={trendPct} onChange={setTrendPct} />}
+        {inPct && <span className="muted">of the {isEstimate ? "average" : "ideal"} for you</span>}
       </div>
-      <TimeSeriesChart title={`${REGIONS[trendRegion].name}: lean and fat`} series={trend} unit={unit} height={200} range={range} />
+      <TimeSeriesChart title={`${REGIONS[trendRegion].name}: lean and fat`} series={trend} unit={inPct ? "%" : unit} height={200} range={range} />
     </section>
   );
 }

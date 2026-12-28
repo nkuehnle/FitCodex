@@ -7,7 +7,7 @@ import { chartSpan } from "../charts/TimeSeriesChart";
 import { formatDate, parseLocal, toUnit } from "../format";
 import { GOAL_TEXT } from "../goal";
 import { METHOD_TEXT, phaseReadings, phaseSplit, type Person } from "../phaseSplit";
-import { MASS_TITLE } from "./BodyCompCard";
+import { MASS_KEY } from "./BodyCompCard";
 
 type Stretch = GoalStretch & { phase_id: number };
 
@@ -56,7 +56,7 @@ export function WeightWentCard({
   const edgeDays = phase ? undefined : 0;
   const now = new Date();
   // Trend smooths as much as the mass plot does.
-  const trendSpan = trend ? (n: number) => chartSpan(MASS_TITLE, n) : undefined;
+  const trendSpan = trend ? (n: number) => chartSpan(MASS_KEY, n) : undefined;
   const s = phaseSplit(start, end, now, measurements, scans, rows, person.sex, person.heightCm, person.age, { edgeDays, trendSpan });
   const signed = (kg: number) => {
     const v = Math.abs(toUnit(kg, unit)).toFixed(1);
@@ -129,7 +129,7 @@ export function WeightWentCard({
             {formatDate(iso(s.from))} to {formatDate(iso(s.to))}, from {s.source && s.method === "scans" ? `${sourceName(s.source)} ` : ""}
             {METHOD_TEXT[s.method]}:{" "}
             {trend
-              ? `the ends of the smoothed trend through ${count(s.readings)}, smoothed as much as the mass plot.`
+              ? `the ends of the smoothed trend through ${count(s.readings)}, smoothed as much as the lean, muscle and fat plot.`
               : `the first week's average (${count(s.n[0])}) against the last week's (${count(s.n[1])}).`}{" "}
             {s.method === "scans" || s.method === "segmental"
               ? `Scans swing with hydration, so treat this as within ${unit === "lb" ? "a couple of pounds" : "a kilo or so"}${!trend && Math.min(...s.n) === 1 ? ", more with a single reading at an end" : ""}.`
