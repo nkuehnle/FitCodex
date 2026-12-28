@@ -151,7 +151,7 @@ sources, which aren't kept in git (the script's header says where to get them):
 - `body_composition.json`: Kelly et al. 2009 NHANES DXA LMS curves (L, M, S at ages 20–85 every 5
   years, by sex; the study gives separate curves for the three groups it sampled) for % fat, fat
   mass/height², lean mass/height² and arm + leg lean/height². Percentile = Φ(((x/M)^L − 1)/(L·S)),
-  averaged over the three curves; the app doesn't ask for or store ethnicity. DXA "lean" excludes bone, so the lean index uses InBody fat-free mass less 4.5 %.
+  averaged over the three curves; the app doesn't ask for or store ethnicity. The study's "lean mass" includes bone mineral (its Methods), so it is compared with fat-free mass (FFMI) directly.
 - `body_size.json`: CDC 2015–2018 percentiles (5th–95th) by 10-year age band for weight, BMI, waist
   and mid-upper arm; linear between points.
 - `strength.json`: `{percentiles, min_n, lifts: {lift: {age_from, bw_from, male, female}}}`.

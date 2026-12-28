@@ -817,6 +817,21 @@ mod tests {
     }
 
     #[test]
+    fn study_lean_mass_includes_bone() {
+        // Fat and lean medians add up to the BMI that the fat % implies, with no gap left for bone
+        // (about 0.9 kg/m²): the "lean mass index" is a fat-free mass index.
+        let t = composition_tables();
+        for (fmi, pbf, lmi) in [(&t.fmi.male, &t.pbf.male, &t.lmi.male), (&t.fmi.female, &t.pbf.female, &t.lmi.female)] {
+            for age in [30.0, 40.0, 50.0] {
+                let m = |g: &GroupTables| lms_at(&g.white, age).1;
+                assert!((m(fmi) / m(pbf) * 100.0 - m(fmi) - m(lmi)).abs() < 0.3);
+            }
+        }
+        let median = reference("lmi", &who(Sex::Male, 30.0), &[19.9]).unwrap().ranks[0].unwrap();
+        assert!((median - 50.0).abs() < 3.0, "{median}");
+    }
+
+    #[test]
     fn composition_averages_the_three_curves() {
         let g = &composition_tables().almi.male;
         let mean = [&g.white, &g.black, &g.mexican_american].iter().map(|rows| normal_cdf(lms_z(8.5, lms_at(rows, 30.0)))).sum::<f64>()

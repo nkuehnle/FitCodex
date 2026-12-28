@@ -257,13 +257,10 @@ export function BodyCompCard({
   );
 }
 
-/** Bone mineral as a share of fat-free mass in adults (DXA): roughly 4.5 %. */
-const BONE_SHARE = 0.045;
-
 /**
  * Index comparisons from InBody scans (or tape estimates for body fat), oldest and latest, in the
- * units of the reference data: % fat, and kg/m² of fat mass, lean soft tissue (DXA "lean", which
- * excludes bone) and arm + leg lean.
+ * units of the reference data: % fat, and kg/m² of fat mass, fat-free mass (the study's
+ * "lean mass", which includes bone) and arm + leg lean.
  */
 export function comparisons(scans: InBodyScan[], s: ReturnType<typeof bodyFatSeries>, heightCm: number) {
   const h2 = (heightCm / 100) ** 2;
@@ -282,7 +279,7 @@ export function comparisons(scans: InBodyScan[], s: ReturnType<typeof bodyFatSer
   const scanFfm = fromScans((v) => {
     // Fat-free mass, unambiguous; "lean body mass" columns are fat-free mass on some exports and soft lean on others.
     const ffm = v.fat_free_mass_kg ?? (v.body_fat_mass_kg != null ? v.weight_kg - v.body_fat_mass_kg : v.lean_body_mass_kg);
-    return ffm ? (ffm * (1 - BONE_SHARE)) / h2 : null;
+    return ffm ? ffm / h2 : null;
   });
   const out = [
     {
@@ -302,13 +299,12 @@ export function comparisons(scans: InBodyScan[], s: ReturnType<typeof bodyFatSer
       note: "Fat mass ÷ height².",
     },
     {
-      // The reference is DXA lean mass, which leaves out bone: compared without it, shown with it
-      // (both sides scale alike, so the percentile is the same).
+      // The study's lean mass includes bone mineral, so it is fat-free mass.
       metric: "lmi",
       label: "Fat-free mass index (FFMI)",
-      values: scanFfm.length ? scanFfm : recent(s.leanEstimated.map((p) => ({ t: p.t, v: (p.v * (1 - BONE_SHARE)) / h2 }))),
-      show: (v: number) => index(v / (1 - BONE_SHARE)),
-      note: `Everything but fat ÷ height², from your ${scanFfm.length ? "scans" : "tape estimates"}. The reference group's lean mass is measured without bone, so about 4.5 % is added to it for bone.`,
+      values: scanFfm.length ? scanFfm : recent(s.leanEstimated.map((p) => ({ t: p.t, v: p.v / h2 }))),
+      show: index,
+      note: `Everything but fat (muscle, organs, water and bone) ÷ height², from your ${scanFfm.length ? "scans" : "tape estimates"}.`,
     },
     {
       metric: "almi",
