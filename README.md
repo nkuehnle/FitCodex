@@ -50,7 +50,11 @@ from **Settings → Import, export & backup → Restore…**.
 
 - **Strong-style live workout:** every set comes pre-filled from your last session of that
   workout. Tick sets in any order, swap or reorder exercises, and add workout or exercise notes.
-- **Supersets** are shown with a colored bar and can be dragged as a unit.
+- **Hold and drag to reorder:** hold an exercise's card and the workout shrinks to a list of names to
+  drop it into. Supersets move as one block.
+- **Supersets** are paired by round, with one ✓ for the whole round (or kept as separate tables). Pick
+  any exercises in the workout to superset. If you tick one and forget its partner, the partner's ✓
+  turns amber.
 - **Rest timer** with a chime and countdown buzz that work with the screen off or in another app,
   plus an ongoing notification with the rest countdown and the workout clock.
 - **Reminders when a workout goes quiet:** a notification to mark off your next set if it's been

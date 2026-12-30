@@ -16,6 +16,7 @@ import { navigate } from "../App";
 import { today } from "../charts/RangePicker";
 import { CATEGORICAL_LIGHT, templateColor, useChartTheme } from "../charts/theme";
 import { ExercisePicker } from "../components/ExercisePicker";
+import { ReorderDialog, useHoldToDrag, type Grab } from "../components/ReorderDialog";
 import { RoutineReviewTab } from "../components/RoutineReview";
 import { TargetRange } from "../charts/TargetRange";
 import { formatClock, formatDate } from "../format";
@@ -87,6 +88,8 @@ function TemplateEditor({ id }: { id: number | "new" }) {
   const theme = useChartTheme();
   const [t, setT] = useState<Template | null>(id === "new" ? { id: null, name: "", notes: null, color: null, exercises: [] } : null);
   const [picker, setPicker] = useState<{ kind: "add" } | { kind: "swap"; index: number } | null>(null);
+  const [reordering, setReordering] = useState<{ grab?: Grab } | null>(null);
+  const holdRef = useHoldToDrag((grab) => setReordering({ grab }));
   const [projected, setProjected] = useState<Record<string, number>>({});
   const [targets, setTargets] = useState<MuscleTarget[]>([]);
   const [muscles, setMuscles] = useState<Muscle[]>([]);
@@ -106,13 +109,6 @@ function TemplateEditor({ id }: { id: number | "new" }) {
   const set = (patch: Partial<Template>) => setT({ ...t, ...patch });
   const setEx = (i: number, patch: Partial<TemplateExercise>) =>
     set({ exercises: t.exercises.map((e, j) => (j === i ? { ...e, ...patch } : e)) });
-  const move = (i: number, d: number) => {
-    const j = i + d;
-    if (j < 0 || j >= t.exercises.length) return;
-    const ex = t.exercises.slice();
-    [ex[i], ex[j]] = [ex[j], ex[i]];
-    set({ exercises: ex });
-  };
   const linked = (i: number) => t.exercises[i].superset !== null && t.exercises[i].superset === t.exercises[i + 1]?.superset;
   const toggleLink = (i: number) => {
     const ex = t.exercises.map((e) => ({ ...e }));
@@ -154,7 +150,7 @@ function TemplateEditor({ id }: { id: number | "new" }) {
         ‹ Templates
       </a>
       <div className="editor-layout">
-        <div>
+        <div ref={holdRef}>
           <div className="row" style={{ marginTop: 0 }}>
             <input className="title-input" placeholder="Template name" value={t.name} onChange={(e) => set({ name: e.target.value })} />
             <button className="button primary" onClick={save} disabled={!t.name.trim()}>
@@ -201,15 +197,12 @@ function TemplateEditor({ id }: { id: number | "new" }) {
 
           {t.exercises.map((e, i) => (
             <div key={i}>
-              <div className="card template-ex superset-row" data-group={e.superset ?? undefined}>
+              <div className="card template-ex superset-row" data-group={e.superset ?? undefined} data-hold={i}>
                 <div className="title-row">
                   <strong>{e.name}</strong>
                   <span className="row" style={{ marginTop: 0 }}>
-                    <button className="icon-btn" onClick={() => move(i, -1)} aria-label="Move up">
-                      ↑
-                    </button>
-                    <button className="icon-btn" onClick={() => move(i, 1)} aria-label="Move down">
-                      ↓
+                    <button className="icon-btn" onClick={() => setReordering({})} aria-label="Reorder">
+                      ≡
                     </button>
                     <button className="icon-btn" onClick={() => setPicker({ kind: "swap", index: i })} aria-label="Swap">
                       ⇄
@@ -285,6 +278,16 @@ function TemplateEditor({ id }: { id: number | "new" }) {
           <p className="muted small">Updates as you edit (before saving). Secondary muscles count ½.</p>
         </aside>
       </div>
+      {reordering && (
+        <ReorderDialog
+          items={t.exercises.map((e, i) => ({ id: i, name: e.name, superset: e.superset }))}
+          grab={reordering.grab}
+          onDone={(items) => {
+            setReordering(null);
+            if (items) set({ exercises: items.map((x) => t.exercises[x.id]) });
+          }}
+        />
+      )}
       {picker && (
         <ExercisePicker
           title={picker.kind === "add" ? "Add exercise" : "Swap exercise"}

@@ -1233,8 +1233,41 @@ textarea {
   border-left-width: 4px;
 }
 .superset-label {
+  display: flex;
+  justify-content: space-between;
   color: var(--muted);
   margin-bottom: 4px;
+}
+.superset-label .link-btn {
+  padding: 0 4px;
+}
+/* A superset's sets in rounds, with one tall ✓ each. */
+.set-table.paired {
+  grid-column: 1 / -1;
+}
+.set-table.paired tbody + tbody tr:first-child td {
+  border-top: 1px solid var(--border);
+}
+.set-table.paired tr.done td {
+  border-radius: 0;
+}
+.set-table.paired tr.done .round-check {
+  background: none;
+}
+/* Slightly smaller, so the letter doesn't push the chips onto another line. */
+.exercise-live-head h3.lettered {
+  font-size: 1rem;
+}
+.lettered > .muted {
+  margin-right: 4px;
+  font-size: 0.85em;
+}
+.round-check {
+  height: 1px; /* lets the button fill the rows it covers */
+}
+.round-check .check {
+  height: 100%;
+  min-height: 36px;
 }
 /* One "+ Round / Rest after round" row for the whole superset. */
 .superset-actions {
@@ -1352,6 +1385,11 @@ input.num::placeholder {
   font-weight: 700;
   color: var(--muted);
   cursor: pointer;
+}
+.check.missed {
+  background: var(--warn);
+  border-color: var(--warn);
+  color: #fff;
 }
 .check.done {
   background: var(--ok);
@@ -1471,33 +1509,98 @@ label.check {
 }
 
 /* ---- Reorder dialog ----------------------------------------------------- */
+.reorder-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+  user-select: none;
+  -webkit-user-select: none;
+}
+.reorder-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 60px;
+  padding: calc(8px + env(safe-area-inset-top)) 16px 8px;
+  border-bottom: 1px solid var(--border);
+}
+.reorder-head h2 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+.reorder-scroll {
+  flex: 1;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 12px 12px calc(12px + env(safe-area-inset-bottom));
+}
 .reorder-list {
-  touch-action: none;
-  margin-bottom: 8px;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: 560px;
+  margin: 0 auto;
 }
 .reorder-row {
   display: flex;
-  align-items: center;
-  gap: 10px;
+  align-items: stretch;
   background: var(--surface);
   border: 1px solid var(--border);
   border-left-width: 4px;
   border-radius: 10px;
-  padding: 0 8px;
+  padding: 0 8px 0 0;
+}
+.reorder-list.dragging .reorder-row:not(.dragging) {
+  transition: transform 0.15s;
 }
 .reorder-row.dragging {
+  position: relative;
+  z-index: 1;
   box-shadow: 0 6px 16px rgb(0 0 0 / 0.2);
   border-color: var(--accent);
 }
-.reorder-row .ex-name {
+.reorder-names {
   flex: 1;
+  min-width: 0;
+}
+.reorder-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 48px;
+}
+.reorder-name > span {
+  flex: 1;
+  min-width: 0;
 }
 .handle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
   cursor: grab;
-  font-size: 1.3rem;
+  font-size: 1.5rem;
   color: var(--muted);
-  padding: 8px 4px;
   touch-action: none;
+}
+/* Holding a card drags it, so a hold mustn't select its text. */
+[data-hold] {
+  user-select: none;
+  -webkit-user-select: none;
+}
+[data-hold] :is(input, textarea) {
+  user-select: text;
+  -webkit-user-select: text;
+}
+.superset-pick .check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
 }
 .link-toggle {
   display: block;
