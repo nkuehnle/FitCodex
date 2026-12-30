@@ -26,11 +26,13 @@ import { TargetRange } from "../charts/TargetRange";
 import { LiftsCard } from "../components/LiftsCard";
 import { ProgressHeader } from "../components/ProgressHeader";
 import { WhatWorked } from "../components/WhatWorked";
+import { GoodDaysCard } from "../components/GoodDaysCard";
 import { StrengthBalanceSection } from "../components/StrengthBalance";
 import { TimeSeriesChart, type Band } from "../charts/TimeSeriesChart";
 import { useChartTheme } from "../charts/theme";
 import { ShareButton } from "../share/ShareDialog";
 import { formatDate, formatVolume, parseLocal, toUnit } from "../format";
+import { recapYear } from "./YearPage";
 
 export default function StatsPage() {
   const [range, setRange] = useSavedRange("progress");
@@ -49,12 +51,17 @@ export default function StatsPage() {
   return (
     <div className="page stats-page">
       <ProgressHeader current="stats" />
+      <a className="card year-link" href={`#/stats/year/${recapYear()}`}>
+        <strong>Your {recapYear()} in training</strong>
+        <span className="muted">›</span>
+      </a>
       <RangePicker value={range} onChange={setRange} phases={phases} presets={["week", "4w", "3m", "6m", "1y", "all"]} />
       <div className="stats-grid">
         <LiftsCard />
         <MuscleMapSection range={range} phases={phases} names={names} muscles={muscles} />
         <TargetsSection range={range} names={names} />
         <WhatWorked phases={phases} />
+        <GoodDaysCard />
         <GroupTrendSection range={range} groups={groups} muscles={muscles} phases={phases} />
         <StrengthBalanceSection names={names} />
         <FrequencySection phases={phases} />

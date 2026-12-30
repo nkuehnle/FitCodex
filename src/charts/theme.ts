@@ -9,6 +9,7 @@ export interface ChartTheme {
   grid: string;
   gridStrong: string;
   line: string;
+  /** Program phases, nutrition phases, time off. */
   band: string[];
   categorical: string[];
   sequential: string[];
@@ -52,7 +53,7 @@ export const LIGHT: ChartTheme = {
   grid: "#eceef2",
   gridStrong: "#d5d9e0",
   line: "#5a4bd1",
-  band: ["rgba(42,120,214,0.07)", "rgba(235,104,52,0.08)"],
+  band: ["rgba(42,120,214,0.07)", "rgba(235,104,52,0.08)", "rgba(93,101,114,0.16)"],
   categorical: CATEGORICAL_LIGHT,
   sequential: SEQ,
 };
@@ -65,7 +66,7 @@ export const DARK: ChartTheme = {
   grid: "#23272e",
   gridStrong: "#343a44",
   line: "#9a8fff",
-  band: ["rgba(57,135,229,0.10)", "rgba(217,89,38,0.11)"],
+  band: ["rgba(57,135,229,0.10)", "rgba(217,89,38,0.11)", "rgba(152,160,172,0.18)"],
   categorical: CATEGORICAL_DARK,
   // On dark, magnitude runs from the surface toward bright blue.
   sequential: [...SEQ].reverse(),

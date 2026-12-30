@@ -4,6 +4,7 @@ import { createPortal } from "react-dom";
 import { ShareButton } from "../share/ShareDialog";
 import { SPAN_MAX, autoSpan, loess, spanMax } from "./loess";
 import { inRange, isoDate, type Range } from "./RangePicker";
+import { offBands, useTimeOff } from "../timeOff";
 import { useChartTheme, type ChartTheme } from "./theme";
 
 export interface Point {
@@ -25,7 +26,7 @@ export interface Band {
   start: Date;
   end: Date | null;
   label: string;
-  lane: "program" | "nutrition";
+  lane: "program" | "nutrition" | "off";
 }
 
 export interface Marker {
@@ -140,6 +141,8 @@ function storedPhases(chart: string): boolean {
 }
 
 const DAY = 86_400_000;
+/** Room for the words "Time off" above the plot. */
+const OFF_LABEL = 50;
 
 /** Which chart this is, for remembering its smoothing: its settings key, its title, else its series. */
 const chartKey = (p: TimeSeriesProps) => p.settingsKey ?? p.title ?? p.series.map((s) => s.label).join("+");
@@ -194,6 +197,11 @@ export function TimeSeriesChart(all: TimeSeriesProps) {
   const controls = props.showControls ?? !props.smooth;
   const hasLine = props.series.some((s) => s.style !== "points" && s.points.length > 2);
   const hasData = props.series.some((s) => s.points.length > 0);
+  const timeOff = useTimeOff();
+  const times = props.series.flatMap((s) => s.points.map((p) => p.t.getTime()));
+  // Time off isn't a phase: it's always shaded, so a gap or a dip explains itself.
+  const off = offBands(timeOff, d3.min(times) ?? Infinity, d3.max(times) ?? -Infinity);
+  const bands = [...((showBands && props.bands) || []), ...off];
   const { onView } = props;
   useEffect(() => onView?.({ smooth, showBands }), [onView, smooth.on, smooth.span, showBands]);
 
@@ -239,12 +247,7 @@ export function TimeSeriesChart(all: TimeSeriesProps) {
         </label>
       )}
       {hasData && props.share !== false && (
-        <ShareButton
-          icon
-          kind="chart"
-          title={props.title ?? props.series[0]?.label ?? "Chart"}
-          chart={{ ...props, smooth, bands: showBands ? props.bands : undefined }}
-        />
+        <ShareButton icon kind="chart" title={props.title ?? props.series[0]?.label ?? "Chart"} chart={{ ...props, smooth, bands }} />
       )}
       {hasData && !inFull && (
         <button className="icon-btn chart-expand" title="Full screen" aria-label="Full screen" onClick={() => setFull(true)}>
@@ -267,13 +270,7 @@ export function TimeSeriesChart(all: TimeSeriesProps) {
   const body = (height?: number) => (
     <>
       {props.series.length > 1 && <Legend series={props.series} theme={props.theme} />}
-      <TimeSeriesSvg
-        {...props}
-        height={height ?? props.height}
-        smooth={smooth}
-        bands={showBands ? props.bands : undefined}
-        scrub={height !== undefined}
-      />
+      <TimeSeriesSvg {...props} height={height ?? props.height} smooth={smooth} bands={bands} scrub={height !== undefined} />
     </>
   );
 
@@ -473,7 +470,7 @@ export function TimeSeriesSvg(props: TimeSeriesProps & { smooth: { on: boolean; 
   }, [props.series, props.unit, props.zero]);
   // Phase names sit in a strip above the plot (a row per lane), and legends in a row under the
   // dates, so neither covers the data.
-  const lanes = (["program", "nutrition"] as const).filter((l) => props.bands?.some((b) => b.lane === l));
+  const lanes = (["program", "nutrition", "off"] as const).filter((l) => props.bands?.some((b) => b.lane === l));
   const legendH = props.corridors?.length || props.diverging ? 16 * fs : 0;
   const margin = {
     top: lanes.length ? (4 + 13 * lanes.length) * fs : 12 * fs,
@@ -552,6 +549,14 @@ export function TimeSeriesSvg(props: TimeSeriesProps & { smooth: { on: boolean; 
   const zeroAt = div ? (y(0) - margin.top) / (height - margin.top - margin.bottom) : 0;
   const [d0, d1] = x.domain();
   const spanDays = (d1.getTime() - d0.getTime()) / DAY;
+  // "Time off" is written above each grey stretch, unless the one before is too close for it to fit.
+  const offLabels = new Set<Band>();
+  let labelledTo = -Infinity;
+  for (const b of props.bands ?? []) {
+    if (b.lane !== "off" || x(b.start) < labelledTo) continue;
+    offLabels.add(b);
+    labelledTo = x(b.start) + OFF_LABEL * fs;
+  }
   const years = d3.timeYear.range(d3.timeYear.ceil(d0), d1);
   const months = d3.timeMonth.range(d3.timeMonth.ceil(d0), d1).filter((m) => m.getMonth() !== 0);
   // Sparse x labels: years over long ranges, months when zoomed in.
@@ -611,13 +616,19 @@ export function TimeSeriesSvg(props: TimeSeriesProps & { smooth: { on: boolean; 
           const a = Math.max(x(b.start), margin.left);
           const z = Math.min(x(b.end ?? d1), width - margin.right);
           if (z <= a) return null;
-          const lane = b.lane === "nutrition" ? 1 : 0;
+          const lane = { program: 0, nutrition: 1, off: 2 }[b.lane];
+          // Only label bands wide enough for their name; time off is short, so its name may run past it.
+          const room = b.lane === "off" ? offLabels.has(b) : z - a > b.label.length * 6 * fs + 8;
           return (
             <g key={i}>
               <rect x={a} width={z - a} y={margin.top} height={height - margin.top - margin.bottom} fill={theme.band[lane]} />
-              {/* Only label bands wide enough for their name. */}
-              {z - a > b.label.length * 6 * fs + 8 && (
-                <text x={a + 4} y={(13 + 13 * lanes.indexOf(b.lane)) * fs} fontSize={10 * fs} fill={theme.muted}>
+              {room && (
+                <text
+                  x={b.lane === "off" ? Math.min(a + 1, width - margin.right - OFF_LABEL * fs) : a + 4}
+                  y={(13 + 13 * lanes.indexOf(b.lane)) * fs}
+                  fontSize={10 * fs}
+                  fill={theme.muted}
+                >
                   {b.label}
                 </text>
               )}

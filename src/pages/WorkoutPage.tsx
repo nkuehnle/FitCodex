@@ -324,7 +324,7 @@ async function makeSuperset(workoutId: number, exercises: ExerciseView[], id: nu
 function suggestedWeight(p: NonNullable<Previous["progression"]>, unit: "kg" | "lb"): number {
   const w = toUnit(p.weight_kg, unit);
   const step = unit === "lb" ? (w >= 50 ? 5 : 2.5) : w >= 20 ? 2.5 : 1.25;
-  const target = p.kind === "increase" ? w + step : p.kind === "decrease" ? w - step : w * 0.9;
+  const target = p.kind === "increase" ? w + step : p.kind === "decrease" ? w - step : w * p.scale;
   const rounded = Math.max(step, Math.round(target / step) * step);
   return unit === "lb" ? rounded * KG_PER_LB : rounded;
 }
@@ -647,7 +647,8 @@ const weightSign = (kind: string) => (kind === "bodyweight_reps" ? "+" : kind ==
 /** Each set of an exercise with its label, last time's values and the suggested weight. */
 function setRows(e: ExerciseView, prev: Previous | undefined, unit: "kg" | "lb") {
   // Last time's values for each set, warm-up to warm-up and working set to working set; working
-  // sets show the suggested weight when there is one (add weight, step down or deload).
+  // sets show the suggested weight when there is one (add weight, step down, deload or come back
+  // from a layoff).
   const warm = (x: { set_type: string }) => x.set_type === "warmup";
   const suggested = prev?.progression ? suggestedWeight(prev.progression, unit) : null;
   const lastTime = (s: SetView) => {
@@ -655,9 +656,11 @@ function setRows(e: ExerciseView, prev: Previous | undefined, unit: "kg" | "lb")
     return prev?.sets.filter((x) => warm(x) === warm(s))[same.indexOf(s)];
   };
   // Only sets done at last time's top weight move; lighter ramp-up sets (and warm-ups) keep theirs.
+  // After a layoff every working set gets lighter by the same share.
   const suggestFor = (s: SetView) => {
     if (suggested == null || warm(s)) return null;
     const w = lastTime(s)?.weight_kg;
+    if (prev!.progression!.kind === "comeback") return w ? suggestedWeight({ ...prev!.progression!, weight_kg: w }, unit) : null;
     return w == null || Math.abs(w - prev!.progression!.weight_kg) < 0.01 ? suggested : null;
   };
   let normal = 0;

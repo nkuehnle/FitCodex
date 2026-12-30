@@ -1,4 +1,5 @@
 import { plateaus } from "../charts/stall";
+import { useTimeOff } from "../timeOff";
 import { useEffect, useMemo, useState } from "react";
 import { api, type CardioSession, type ExerciseInfo, type ExerciseStats, type LiftGoal, type Muscle, type Phase, type WeighInRow } from "../api";
 import { navigate, usePrefs } from "../App";
@@ -175,6 +176,7 @@ function ExerciseDetail({ id }: { id: number }) {
   const [stats, setStats] = useState<ExerciseStats | null>(null);
   const [muscles, setMuscles] = useState<Muscle[]>([]);
   const [phases, setPhases] = useState<Phase[]>([]);
+  const timeOff = useTimeOff();
   const [weights, setWeights] = useState<WeighInRow[]>([]);
   const [range, setRange] = useSavedRange("exercise");
   const [metric, setMetric] = useState<Metric>("e1rm");
@@ -242,7 +244,7 @@ function ExerciseDetail({ id }: { id: number }) {
   // Plateaus come from the whole history (a range could cut one short), then are clipped to the range.
   const shownPlateaus =
     metric === "e1rm"
-      ? plateaus(stats.sessions.filter((x) => x.best_e1rm).map((x) => ({ t: parseLocal(x.at), v: w(x.best_e1rm!) }))).filter(
+      ? plateaus(stats.sessions.filter((x) => x.best_e1rm).map((x) => ({ t: parseLocal(x.at), v: w(x.best_e1rm!) })), timeOff).filter(
           (p) => series.length > 0 && p.to >= series[0].t && p.from <= series[series.length - 1].t,
         )
       : [];

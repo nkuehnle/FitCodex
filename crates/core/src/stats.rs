@@ -652,22 +652,21 @@ impl Db {
     pub fn streak(&self, today: NaiveDate) -> Result<Streak> {
         let weeks: std::collections::BTreeSet<NaiveDate> =
             self.workout_dates()?.into_iter().filter(|&d| d <= today).map(week_start).collect();
-        let mut longest = 0;
-        let mut run = 0;
-        let mut prev: Option<NaiveDate> = None;
-        for &w in &weeks {
-            run = if prev == Some(w - Duration::days(7)) { run + 1 } else { 1 };
-            longest = longest.max(run);
-            prev = Some(w);
-        }
+        let off = self.off()?;
         let this = week_start(today);
-        let mut cur = if weeks.contains(&this) { this } else { this - Duration::days(7) };
-        let mut current = 0;
-        while weeks.contains(&cur) {
-            current += 1;
-            cur -= Duration::days(7);
+        let (mut longest, mut run) = (0, 0);
+        let mut w = weeks.first().copied().unwrap_or(this);
+        while w <= this {
+            if weeks.contains(&w) {
+                run += 1;
+                longest = longest.max(run);
+            } else if w != this && off.days_in(w, w + Duration::days(6)) == 0 {
+                // This week isn't over yet, and a week with time off neither adds nor breaks.
+                run = 0;
+            }
+            w += Duration::days(7);
         }
-        Ok(Streak { current_weeks: current, longest_weeks: longest })
+        Ok(Streak { current_weeks: run, longest_weeks: longest })
     }
 
     /// One point per finished workout, oldest first (duration, volume and set count charts).

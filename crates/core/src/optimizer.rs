@@ -348,6 +348,7 @@ impl Db {
                 .collect())
         };
         let mut seen: HashSet<i64> = HashSet::new();
+        let off = self.off()?;
         let mut tracked = 0;
         let mut stalled: Vec<(&Entry, crate::trend::Stall)> = Vec::new();
         for e in &entries {
@@ -360,7 +361,7 @@ impl Db {
                 continue;
             }
             tracked += 1;
-            if let Some(st) = stall(sessions) {
+            if let Some(st) = stall(sessions, &off) {
                 stalled.push((e, st));
             }
         }
@@ -684,7 +685,7 @@ mod tests {
         for (i, id) in ids.iter().enumerate() {
             slots[i * 3] = Some(*id);
         }
-        db.save_schedule(&Schedule { id: None, name: "Test".into(), kind: "weekly".into(), start_date: "2026-06-01".into(), cycle_length: 7, days: slots, optional: Vec::new() }).unwrap();
+        db.save_schedule(&Schedule { id: None, name: "Test".into(), kind: "weekly".into(), start_date: "2026-06-01".into(), cycle_length: 7, days: slots, optional: Vec::new(), off: Default::default() }).unwrap();
         ids
     }
 

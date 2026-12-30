@@ -20,6 +20,7 @@ import { ShareButton } from "../share/ShareDialog";
 import { StartPanel } from "../components/StartPanel";
 import { cardioAmounts, cardioText, paceMode, paceText } from "../cardio";
 import { TodayCard } from "../components/TodayCard";
+import { isOff, useTimeOff } from "../timeOff";
 import { WorkoutLifts } from "../components/Standing";
 import {
   EQUIPMENT_LABELS,
@@ -203,6 +204,7 @@ function CalendarView({ selectedId }: { selectedId: number | null }) {
     api.listTemplates().then(setTemplates);
   }, []);
   const color = useWorkoutColors(points, templates, theme);
+  const timeOff = useTimeOff();
   const byDay = useMemo(() => {
     const m = new Map<string, WorkoutPoint[]>();
     points.forEach((p) => m.set(p.at.slice(0, 10), [...(m.get(p.at.slice(0, 10)) ?? []), p]));
@@ -263,8 +265,13 @@ function CalendarView({ selectedId }: { selectedId: number | null }) {
           const ws = byDay.get(key) ?? [];
           const out = span === "month" && d.getMonth() !== first.getMonth();
           const isToday = key === isoDate(new Date());
+          const off = key <= isoDate(new Date()) && isOff(timeOff, key);
           return (
-            <div key={key} className={`cal-day${out ? " out" : ""}${isToday ? " today" : ""}`}>
+            <div
+              key={key}
+              className={`cal-day${out ? " out" : ""}${isToday ? " today" : ""}${off ? " off" : ""}`}
+              title={off ? "Time off" : undefined}
+            >
               <span className="cal-num small">{d.getDate()}</span>
               {ws.map((w) => (
                 <button

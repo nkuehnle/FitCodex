@@ -1,4 +1,5 @@
 import { api } from "./api";
+import { today } from "./charts/RangePicker";
 import { minutesOf } from "./weighIn";
 
 /** Reminder times ("HH:MM", null = off) for scheduled workout days and for rest days that have
@@ -19,30 +20,27 @@ export async function saveWorkoutReminderPlan(plan: WorkoutReminderPlan) {
   await syncWorkoutReminder(plan);
 }
 
+/** Days sent ahead (at least); the app sends them again every time it opens. */
+const AHEAD_DAYS = 56;
+
 /** Pushes the plan, laid over the active schedule, to the Android alarm. Call again when the
- *  schedule changes. */
+ *  schedule or your time off changes. */
 export async function syncWorkoutReminder(plan?: WorkoutReminderPlan) {
   try {
     const p = plan ?? (await loadWorkoutReminderPlan());
     const [s, templates] = await Promise.all([api.activeSchedule(), api.listTemplates()]);
     const name = (id: number | null) => templates.find((t) => t.id === id)?.name ?? "Workout";
-    const len = !s ? 1 : s.kind === "weekly" ? 7 : s.cycle_length;
-    const days = Array.from({ length: len }, (_, i) => {
-      const planned = s?.days[i] ?? null;
-      const optional = s?.optional[i] ?? null;
+    // Whole cycles from today, so the alarm can go round again if the app isn't opened for long.
+    const len = !s || s.kind === "weekly" ? 7 : s.cycle_length;
+    const from = today();
+    const ahead = s ? await api.plannedDays(from, len * Math.ceil(AHEAD_DAYS / len)) : [[null, null] as const];
+    const days = ahead.map(([planned, optional]) => {
       if (planned !== null && p.planned)
         return { at: p.planned, title: `${name(planned)} today`, text: "Your scheduled workout. Start it in FitCodex." };
       if (planned === null && optional !== null && p.optional)
         return { at: p.optional, title: `Rest day: ${name(optional)}?`, text: "It's optional. Start it in FitCodex if you feel like it." };
       return { at: null, title: "", text: "" };
     });
-    // A weekly schedule's days are weekdays from Monday; a cycle counts from its start date.
-    let from = s?.start_date ?? "2023-01-02";
-    if (s?.kind === "weekly") {
-      const d = new Date(`${from}T12:00:00`);
-      d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
-      from = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-    }
     await api.dayReminder(
       "workout",
       from,

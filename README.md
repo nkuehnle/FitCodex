@@ -73,6 +73,10 @@ from **Settings → Import, export & backup → Restore…**.
 - **Routine files you can read:** every routine file explains its own format, and `resources.json`
   lists every exercise with its equipment and muscles. To add a routine from text, copy it and tap
   **Paste routine**.
+- **Life happens:** mark yourself sick, travelling, injured or on a break, now or afterwards. The
+  schedule and reminders pause (a custom cycle picks up where it left off), the streak waits, charts
+  shade the days grey, and they don't count towards a plateau. After a week or more off, suggested
+  weights start 5–25% lighter, depending on how long it was.
 - **Perform again:** repeat any past workout. When you finish, the app asks whether to update the
   template.
 - **Cardio in the machine's own numbers:** floors or steps on a stair climber, meters or watts on a
@@ -103,6 +107,9 @@ from **Settings → Import, export & backup → Restore…**.
   rating and any suggestion. Suggestions never override your own rating.
 - **Week finish line:** the Workouts tab tells you when a muscle is on course to miss its weekly
   set target.
+- **Good days and bad days:** what your best and worst training days had in common: sleep, HRV,
+  calories, time of day, rest, recent sets and exercise order. It says so when nothing stands out.
+- **Year in training:** a recap of any year to swipe through, with a card to share for each part.
 - **Lift goals:** set a target estimated 1RM with an optional date, see it on the chart, and see
   when your trend reaches it.
 - **What worked:** compare any two phases side by side, including sessions, sets, strength and

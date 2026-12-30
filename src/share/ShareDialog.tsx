@@ -31,8 +31,15 @@ export type ShareKind =
   /** Several "How you compare" strips on one card; the dialog lets you untick any. `getItems`
    *  is read when the dialog opens, so it sees every strip that has rendered. */
   | { kind: "standings"; title: string; getItems: () => StandingItem[] }
-  /** Any other chart: `render` draws it as SVG in the card's theme and size. */
-  | { kind: "visual"; title: string; subtitle?: string; lines?: string[]; render: NonNullable<CardContent["visual"]> };
+  /** Any other card: `render` draws its chart, if it has one, as SVG in the card's theme and size. */
+  | {
+      kind: "visual";
+      title: string;
+      subtitle?: string;
+      stats?: CardContent["stats"];
+      lines?: string[];
+      render?: NonNullable<CardContent["visual"]>;
+    };
 
 /** One comparison strip for a "standings" share: drawn as SVG with its own heading. */
 export interface StandingItem {
@@ -461,7 +468,7 @@ async function buildContent(spec: ShareKind, unit: "kg" | "lb", parts: Parts = "
       };
     }
     case "visual":
-      return { title: spec.title, subtitle: spec.subtitle ?? "", stats: [], lines: spec.lines ?? [], visual: spec.render };
+      return { title: spec.title, subtitle: spec.subtitle ?? "", stats: spec.stats ?? [], lines: spec.lines ?? [], visual: spec.render ?? null };
     case "workout": {
       const d = (await api.workoutDetail(spec.workoutId)) as WorkoutDetail;
       const values = Object.fromEntries(d.muscle_sets);

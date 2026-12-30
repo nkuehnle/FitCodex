@@ -452,7 +452,7 @@ export interface Previous {
   notes: string | null;
   next_intent: "up" | "hold" | "down" | null;
   /** "Add weight if you can, deload if you keep missing", with your last ↑/=/↓ rating first. */
-  progression: { kind: "increase" | "decrease" | "deload"; weight_kg: number; reason: string } | null;
+  progression: { kind: "increase" | "decrease" | "deload" | "comeback"; weight_kg: number; scale: number; reason: string } | null;
   setup_note: string | null;
   primary: string[];
   secondary: string[];
@@ -570,6 +570,69 @@ export interface MuscleTarget {
   muscle_id: string;
   min_sets: number;
   max_sets: number;
+}
+
+/** Days that aren't missed workouts. `end_date` is the last day off, null until you're back. */
+export interface TimeOff {
+  id: number | null;
+  kind: "sick" | "travel" | "injured" | "break";
+  start_date: string;
+  end_date: string | null;
+}
+
+export interface TimeOffStatus {
+  current: TimeOff | null;
+  /** First workout still to come after a layoff: [days off, how much lighter the weights start]. */
+  back: [number, number] | null;
+}
+
+export type Verdict = "clear" | "maybe" | "none";
+
+export interface ScoredDay {
+  workout_id: number;
+  name: string;
+  date: string;
+  /** Against the days around it: 0.02 = lifts 2 % better. */
+  score: number;
+}
+
+/** What good and bad training days had in common (see good_days.rs). */
+export interface GoodDays {
+  days: number;
+  needed: number;
+  good: number;
+  bad: number;
+  factors: { kind: string; good: number; bad: number; verdict: Verdict }[];
+  order: { earlier: number; later: number; verdict: Verdict } | null;
+  missing: string[];
+  best: ScoredDay[];
+  worst: ScoredDay[];
+}
+
+export interface YearTotals {
+  workouts: number;
+  days: number;
+  duration_s: number;
+  volume_kg: number;
+  sets: number;
+  reps: number;
+}
+
+export interface YearRecap {
+  year: number;
+  years: number[];
+  totals: YearTotals;
+  before: YearTotals | null;
+  months: number[];
+  weekdays: number[];
+  longest_streak: number;
+  days_off: number;
+  prs: number;
+  heaviest: { exercise_id: number; name: string; weight_kg: number; reps: number; date: string } | null;
+  improved: { exercise_id: number; name: string; change: number }[];
+  favorites: [string, number][];
+  muscles: [string, number][];
+  cardio: { sessions: number; duration_s: number; distance_m: number };
 }
 
 export interface Phase {
@@ -1015,6 +1078,14 @@ export const api = {
     invoke<void>("edit_goal", { phaseId, start, end, weeklyRateKg }),
   setMuscleTarget: (muscleId: string, minSets: number, maxSets: number) =>
     invoke<void>("set_muscle_target", { muscleId, minSets, maxSets }),
+  /** [workout, optional activity] planned on each of `days` days from `from`. */
+  plannedDays: (from: string, days: number) => invoke<[number | null, number | null][]>("planned_days", { from, days }),
+  listTimeOff: () => invoke<TimeOff[]>("list_time_off"),
+  saveTimeOff: (timeOff: TimeOff) => invoke<number>("save_time_off", { timeOff }),
+  deleteTimeOff: (id: number) => invoke<void>("delete_time_off", { id }),
+  timeOffStatus: () => invoke<TimeOffStatus>("time_off_status", { today: localToday() }),
+  goodDays: () => invoke<GoodDays>("good_days", { today: localToday() }),
+  yearRecap: (year: number) => invoke<YearRecap>("year_recap", { year, today: localToday() }),
   listPhases: () => invoke<Phase[]>("list_phases"),
   savePhase: (phase: Phase) => invoke<number>("save_phase", { phase }),
   deletePhase: (id: number) => invoke<void>("delete_phase", { id }),

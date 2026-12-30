@@ -14,6 +14,7 @@ import { loadWeighInPlan, syncWeighInReminder } from "./weighIn";
 import { syncWorkoutReminder } from "./workoutReminder";
 import { handleWidgetAction, refreshWidget } from "./widget";
 import WorkoutPage from "./pages/WorkoutPage";
+import YearPage, { recapYear } from "./pages/YearPage";
 
 export type Theme = "system" | "light" | "dark";
 
@@ -161,7 +162,7 @@ export default function App() {
       page = <ExercisesPage selectedId={a ? Number(a) : null} />;
       break;
     case "stats":
-      page = <StatsPage />;
+      page = a === "year" ? <YearPage year={Number(b) || recapYear()} /> : <StatsPage />;
       break;
     case "cardio":
       page = <CardioPage log={a === "log"} />;

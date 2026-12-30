@@ -11,6 +11,7 @@ use crate::Result;
 use crate::db::Db;
 use crate::health::{STRENGTH_DAYS, strength_score};
 use crate::planning::Goal;
+use crate::time_off::LAYOFF_DAYS;
 use crate::trend::{MAX_PLAUSIBLE_CHANGE, MAX_TREND_REPS, SessionBest, matched_change, median};
 
 /// Sessions a lift needs in the last 6 weeks, and in the 6 before, to be judged. The older window
@@ -48,6 +49,8 @@ pub struct LiftFacts<'a> {
     /// ↑ = ↓ from last session: "up", "hold" or "down".
     pub rating: Option<&'a str>,
     pub goal: Option<Goal>,
+    /// Days off in a layoff that the last 6 weeks include (0 when none was long enough to matter).
+    pub days_off: i64,
 }
 
 /// The lift's state and at most one suggestion. Your rating comes first, then the first rule that fits.
@@ -55,7 +58,7 @@ pub fn assess(f: LiftFacts) -> (LiftState, Option<String>) {
     let score = strength_score(f.change, f.goal);
     let state = if f.change.abs() > MAX_PLAUSIBLE_CHANGE {
         LiftState::Check
-    } else if score <= -0.4 {
+    } else if score <= -0.4 && f.days_off == 0 {
         LiftState::Sliding
     } else if f.change >= 0.01 {
         LiftState::Moving
@@ -67,6 +70,7 @@ pub fn assess(f: LiftFacts) -> (LiftState, Option<String>) {
         (Some("down"), _) => Some("You chose to go down. Nothing suggested.".to_string()),
         (_, LiftState::Check) => Some("That's a big jump. Check for a different machine or a logging change.".to_string()),
         (_, LiftState::Moving) => None,
+        _ if f.days_off > 0 => Some(format!("You had {} days off in these 6 weeks, so it can't be judged fairly yet.", f.days_off)),
         _ if f.sets_now as f64 <= 0.75 * f.sets_before as f64 => {
             Some(format!("You did fewer sets ({} vs {}), which may explain it.", f.sets_now, f.sets_before))
         }
@@ -226,6 +230,7 @@ impl Db {
             }
         }
         let bests = self.session_bests(Some(&from), Some(&today.to_string()))?;
+        let days_off = Some(self.off()?.days_in(split, today)).filter(|n| *n >= LAYOFF_DAYS).unwrap_or(0);
 
         let mut stmt = self.conn().prepare("SELECT id, name, kind FROM exercise")?;
         let info: HashMap<i64, (String, Option<String>)> =
@@ -259,6 +264,7 @@ impl Db {
                 sets_before: l.sets[1],
                 rating: rating.as_deref(),
                 goal,
+                days_off,
             });
             let hidden = dismissed.get(&ex).is_some_and(|until| *until >= today);
             out.push(LiftStatus {
@@ -302,6 +308,9 @@ impl Db {
         let len = if s.kind == "weekly" { 7 } else { s.cycle_length.max(1) };
         let start = s.window_start(today);
         let end = if s.kind == "weekly" { crate::stats::week_start(today) + Duration::days(6) } else { start + Duration::days(len - 1) };
+        if s.off.days_in(start, end) > 0 {
+            return Ok(Vec::new()); // Nobody owes a week with time off its sets.
+        }
         let done = self.done_templates(start)?;
         // What's still ahead: today unless it's done, then later days. A missed day has gone.
         let today_open = s.planned(today).filter(|t| !done.contains(&(today, *t)));
@@ -447,7 +456,7 @@ mod tests {
     use crate::planning::Schedule;
 
     fn facts(change: f64, goal: Option<Goal>) -> LiftFacts<'static> {
-        LiftFacts { change, prior_change: None, sets_now: 12, sets_before: 12, rating: None, goal }
+        LiftFacts { change, prior_change: None, sets_now: 12, sets_before: 12, rating: None, goal, days_off: 0 }
     }
     fn d(s: &str) -> NaiveDate {
         NaiveDate::parse_from_str(s, "%Y-%m-%d").unwrap()
@@ -484,6 +493,9 @@ mod tests {
         let fewer = LiftFacts { sets_now: 6, sets_before: 12, ..facts(-0.05, None) };
         assert!(assess(fewer).1.unwrap().contains("fewer sets (6 vs 12)"));
         assert!(assess(facts(-0.05, None)).1.unwrap().contains("lighter week"));
+        let (state, text) = assess(LiftFacts { days_off: 12, ..facts(-0.08, None) });
+        assert_eq!(state, LiftState::Flat);
+        assert!(text.unwrap().contains("12 days off"));
         assert_eq!(assess(facts(0.03, None)).1, None);
         assert_eq!(assess(facts(0.0, None)).1, None, "one flat window says nothing");
         let stuck = LiftFacts { prior_change: Some(0.0), ..facts(0.0, Some(Goal::Gain)) };
@@ -563,7 +575,7 @@ mod tests {
         db.conn().execute("INSERT INTO template_exercise (template_id, position, exercise_id, target_sets) VALUES (?1, 0, ?2, 12)", params![t, ex]).unwrap();
         let cycle_length = days.len() as i64;
         let days = days.into_iter().map(|on| on.then_some(t)).collect();
-        db.save_schedule(&Schedule { id: None, name: "S".into(), kind: kind.into(), start_date: start.into(), cycle_length, days, optional: Vec::new() }).unwrap();
+        db.save_schedule(&Schedule { id: None, name: "S".into(), kind: kind.into(), start_date: start.into(), cycle_length, days, optional: Vec::new(), off: Default::default() }).unwrap();
         let muscle: String =
             db.conn().query_row("SELECT muscle_id FROM exercise_muscle WHERE exercise_id = ?1 AND role = 'primary' LIMIT 1", [ex], |r| r.get(0)).unwrap();
         db.set_muscle_target(&muscle, 20.0, 30.0).unwrap();

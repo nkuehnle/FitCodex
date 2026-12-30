@@ -3,7 +3,7 @@
 
 use std::collections::HashMap;
 
-use chrono::NaiveDateTime;
+use chrono::{NaiveDate, NaiveDateTime};
 use rusqlite::{OptionalExtension, params};
 use serde::{Deserialize, Serialize};
 
@@ -124,10 +124,13 @@ pub struct Previous {
 /// "Add weight if you can, deload if you keep missing", from the last few sessions.
 #[derive(Debug, Clone, Serialize, PartialEq)]
 pub struct Progression {
-    /// "increase", "decrease" (one step, from your ↓ rating) or "deload" (about 10%).
+    /// "increase", "decrease" (one step, from your ↓ rating), "deload" (about 10%) or "comeback"
+    /// (every working set lighter after a layoff).
     pub kind: String,
     /// Top working weight last time; the app rounds the suggestion to its plate steps.
     pub weight_kg: f64,
+    /// Part of last time's weight to use for "deload" and "comeback"; 1 for the others.
+    pub scale: f64,
     pub reason: String,
 }
 
@@ -146,7 +149,7 @@ pub fn progression_hint(sessions: &[SessionTop], rep_range: (Option<i64>, Option
     if last.weight_kg <= 0.0 || last.reps.is_empty() {
         return None;
     }
-    let hint = |kind: &str, reason: &str| Some(Progression { kind: kind.into(), weight_kg: last.weight_kg, reason: reason.into() });
+    let hint = |kind: &str, reason: &str| Some(Progression { kind: kind.into(), weight_kg: last.weight_kg, scale: 1.0, reason: reason.into() });
     match intent {
         Some("up") => return hint("increase", "you rated it ↑"),
         Some("down") => return hint("decrease", "you rated it ↓"),
@@ -167,6 +170,7 @@ pub fn progression_hint(sessions: &[SessionTop], rep_range: (Option<i64>, Option
         return Some(Progression {
             kind: "deload".into(),
             weight_kg: last.weight_kg,
+            scale: 0.9,
             reason: "missed reps 3 sessions running".into(),
         });
     }
@@ -180,7 +184,7 @@ pub fn progression_hint(sessions: &[SessionTop], rep_range: (Option<i64>, Option
     if intent == Some("hold") {
         return None; // you chose to stay at this weight
     }
-    up.map(|reason| Progression { kind: "increase".into(), weight_kg: last.weight_kg, reason })
+    up.map(|reason| Progression { kind: "increase".into(), weight_kg: last.weight_kg, scale: 1.0, reason })
 }
 
 /// One entry of a new exercise order: the exercise and its superset group (or none).
@@ -661,6 +665,7 @@ impl Db {
             stmt.query_map([workout_id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))?.collect::<rusqlite::Result<_>>()?;
         drop(stmt);
         let started: String = self.conn().query_row("SELECT started_at_local FROM workout WHERE id = ?1", [workout_id], |r| r.get(0))?;
+        let off = self.off()?;
         let mut out = Vec::new();
         let mut seen: HashMap<i64, usize> = HashMap::new();
         for (we, ex, setup_note, kind) in rows {
@@ -708,7 +713,15 @@ impl Db {
                     let target = if hi.is_some() { (lo, hi) } else { (last_rep_min, last_rep_max) };
                     // More assistance is an easier set, so "heavier" means nothing here.
                     if kind.as_deref() != Some("assisted_bodyweight") {
-                        prev.progression = progression_hint(&self.recent_tops(ex, workout_id, &started)?, target, intent.as_deref());
+                        let tops = self.recent_tops(ex, workout_id, &started)?;
+                        let day = |s: &str| NaiveDate::parse_from_str(&s[..10], "%Y-%m-%d").map_err(|_| Error::Format(format!("bad date {s:?}")));
+                        // After a layoff the way back in comes first, whatever you rated it before.
+                        prev.progression = match (off.comeback(day(&at)?, day(&started)?), tops.first()) {
+                            (Some((days, drop)), Some(top)) if top.weight_kg > 0.0 => {
+                                Some(Progression { kind: "comeback".into(), weight_kg: top.weight_kg, scale: 1.0 - drop, reason: format!("{days} days off") })
+                            }
+                            _ => progression_hint(&tops, target, intent.as_deref()),
+                        };
                     }
                     let mut ss = self.conn().prepare_cached(
                         "SELECT set_type, weight_kg, reps, distance_m, duration_s, floors, steps, watts FROM workout_set WHERE workout_exercise_id = ?1 ORDER BY position",

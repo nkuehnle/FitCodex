@@ -442,7 +442,7 @@ impl Db {
             let days = s.days.iter().map(|d| d.as_ref().and_then(|n| ids.get(n).copied())).collect();
             // A whole-weeks cycle counts from a Monday so its days still land on the right weekdays.
             let from = if s.kind == "cycle" && s.cycle_length % 7 == 0 { week_start(start) } else { start };
-            self.save_schedule(&Schedule { id: None, name: r.name.clone(), kind: s.kind.clone(), start_date: from.to_string(), cycle_length: s.cycle_length, days, optional: Vec::new() })?;
+            self.save_schedule(&Schedule { id: None, name: r.name.clone(), kind: s.kind.clone(), start_date: from.to_string(), cycle_length: s.cycle_length, days, optional: Vec::new(), off: Default::default() })?;
         }
         Ok(ids.into_values().collect())
     }
@@ -515,7 +515,7 @@ mod tests {
         let mut days = vec![None; 7];
         days[0] = Some(id);
         days[3] = Some(id);
-        db.save_schedule(&Schedule { id: None, name: "My split".into(), kind: "weekly".into(), start_date: "2026-11-02".into(), cycle_length: 7, days, optional: Vec::new() }).unwrap();
+        db.save_schedule(&Schedule { id: None, name: "My split".into(), kind: "weekly".into(), start_date: "2026-11-02".into(), cycle_length: 7, days, optional: Vec::new(), off: Default::default() }).unwrap();
         db
     }
 

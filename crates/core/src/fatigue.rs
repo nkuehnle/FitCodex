@@ -10,6 +10,9 @@
 //! - **Recovery**: the last 7 days against the 28 before, per measure, when the watch gives
 //!   enough days of each.
 //!
+//! While you're off, and for a few weeks after a layoff, lifts are expected to be down and aren't
+//! judged (see `time_off`).
+//!
 //! The thresholds and the rule that combines them are choices made here, not from a study.
 
 use std::collections::BTreeMap;
@@ -63,7 +66,7 @@ pub struct FatigueReport {
 }
 
 /// Change in the typical session best from `before` to `after`, within the rep ranges both have.
-fn typical_change(before: &[SessionBest], after: &[SessionBest]) -> Option<f64> {
+pub(crate) fn typical_change(before: &[SessionBest], after: &[SessionBest]) -> Option<f64> {
     let levels = |s: &[SessionBest]| -> BTreeMap<i64, f64> {
         let mut by: BTreeMap<i64, Vec<f64>> = BTreeMap::new();
         for x in s {
@@ -96,10 +99,14 @@ fn mean(v: &[f64]) -> f64 {
 
 impl Db {
     pub fn fatigue(&self, today: NaiveDate) -> Result<FatigueReport> {
+        let off_days = self.off()?;
+        if off_days.contains(today) {
+            return Ok(FatigueReport { level: "ok", summary: String::new(), lifts_down: 0, lifts_tracked: 0, lifts: vec![], recovery: vec![] });
+        }
         // ---- Lifts ----
         let split = today - Duration::days(RECENT_DAYS);
         let from = (split - Duration::days(BASELINE_DAYS)).to_string();
-        let bests = self.session_bests(Some(&from), Some(&today.to_string()))?;
+        let bests = if off_days.rebuilding(today) { Default::default() } else { self.session_bests(Some(&from), Some(&today.to_string()))? };
         let mut names: std::collections::HashMap<i64, String> = std::collections::HashMap::new();
         {
             let mut stmt = self.conn().prepare("SELECT id, name FROM exercise")?;
@@ -271,6 +278,16 @@ mod tests {
         assert!(r.summary.starts_with("4 of 4 lifts are down about 5% over the last two weeks; HRV 50 ms this week, usually 60."), "{}", r.summary);
         let off: Vec<&str> = r.recovery.iter().filter(|s| s.off).map(|s| s.kind).collect();
         assert_eq!(off, ["hrv"]);
+    }
+
+    #[test]
+    fn coming_back_from_a_layoff_is_not_fatigue() {
+        let mut db = Db::open_in_memory().unwrap();
+        let today = d("2026-11-09");
+        history(&db, today, [0.90, 0.88]);
+        assert_eq!(db.fatigue(today).unwrap().level, "deload");
+        db.save_time_off(&crate::time_off::TimeOff { id: None, kind: "travel".into(), start_date: "2026-10-20".into(), end_date: Some("2026-10-31".into()) }).unwrap();
+        assert_eq!(db.fatigue(today).unwrap().level, "ok");
     }
 
     #[test]

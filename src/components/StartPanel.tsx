@@ -1,9 +1,11 @@
 import { useEffect, useState } from "react";
-import { api, type StartFrom, type Suggestion, type Template, type WeekShortfall } from "../api";
+import { api, type StartFrom, type Suggestion, type Template, type TimeOffStatus, type WeekShortfall } from "../api";
 import { navigate } from "../App";
 import { today } from "../charts/RangePicker";
 import { templateColor, useChartTheme } from "../charts/theme";
 import { parseLocal } from "../format";
+import { useTimeOff } from "../timeOff";
+import { newTimeOff, TimeOffDialog, TimeOffNow } from "./TimeOff";
 
 const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 const sets = (n: number) => String(Math.round(n * 10) / 10);
@@ -17,13 +19,20 @@ export function StartPanel() {
   const [templates, setTemplates] = useState<Template[]>([]);
   const [short, setShort] = useState<WeekShortfall[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const timeOff = useTimeOff();
+  const [off, setOff] = useState<TimeOffStatus | null>(null);
+  const [marking, setMarking] = useState(false);
 
   useEffect(() => {
     api.activeWorkout().then(setActive);
-    api.weekProgress().then(setShort);
-    api.suggestion(today()).then(setSuggestion);
     api.listTemplates().then(setTemplates);
   }, []);
+  // These follow your time off.
+  useEffect(() => {
+    api.weekProgress().then(setShort);
+    api.suggestion(today()).then(setSuggestion);
+    api.timeOffStatus().then(setOff);
+  }, [timeOff]);
 
   async function start(from: StartFrom) {
     setError(null);
@@ -49,7 +58,7 @@ export function StartPanel() {
   const top = items[0];
   const next = !top && suggestion?.next && tpl(suggestion.next.template_id) ? suggestion.next : null;
   const main = top ?? next;
-  const mainTpl = main && tpl(main.template_id);
+  const mainTpl = off?.current ? undefined : main && tpl(main.template_id);
   const optional = suggestion?.optional != null ? tpl(suggestion.optional) : undefined;
   const label = !main
     ? null
@@ -61,7 +70,9 @@ export function StartPanel() {
 
   return (
     <section className="card start-panel" style={mainTpl ? { borderColor: templateColor(mainTpl.color, theme) } : undefined}>
-      {mainTpl ? (
+      {off?.current ? (
+        <TimeOffNow t={off.current} />
+      ) : mainTpl ? (
         <div className="start-main">
           <div>
             <div className="muted small">{label}</div>
@@ -78,6 +89,11 @@ export function StartPanel() {
             Start empty
           </button>
         </div>
+      )}
+      {off?.back && (
+        <p className="small">
+          Welcome back. After {off.back[0]} days off, suggested weights start about {Math.round(off.back[1] * 100)}% lighter.
+        </p>
       )}
       {optional && (
         <button className="start-row" onClick={() => start({ kind: "template", template_id: optional.id! })}>
@@ -123,12 +139,19 @@ export function StartPanel() {
           <span>Empty workout</span>
           <span className="muted">Start ›</span>
         </button>
+        {!off?.current && (
+          <button className="start-row" onClick={() => setMarking(true)}>
+            <span>Sick, travelling or taking a break?</span>
+            <span className="muted">›</span>
+          </button>
+        )}
         <a className="start-row" href="#/plan/schedule">
           <span>Edit plan & schedule</span>
           <span className="muted">›</span>
         </a>
       </details>
       {error && <p className="error small">{error}</p>}
+      {marking && <TimeOffDialog initial={newTimeOff()} onClose={() => setMarking(false)} />}
     </section>
   );
 }

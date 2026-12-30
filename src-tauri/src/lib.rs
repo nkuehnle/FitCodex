@@ -19,6 +19,7 @@ use fitledger_core::routines::{parse_routine, RoutinePreview};
 use fitledger_core::stats::{DiscomfortPoint, ExerciseStats, LastTrained, MuscleStat, PeriodCount, Streak, WeekMuscleSets, WorkoutPoint};
 use fitledger_core::strong::{self, ImportOptions};
 use fitledger_core::templates::{CreatedTemplate, Template};
+use fitledger_core::time_off::TimeOff;
 use fitledger_core::units::{DistanceUnit, WeightUnit};
 use serde::{Deserialize, Serialize};
 use tauri::{Manager, State};
@@ -486,6 +487,46 @@ fn save_schedule(state: State<AppState>, schedule: Schedule) -> CmdResult<i64> {
 fn suggestion(state: State<AppState>, today: String) -> CmdResult<Option<Suggestion>> {
     let d = date(&today)?;
     with(&state, |db| db.suggestion(d))
+}
+
+/// The workout and the optional activity (template ids) planned on each of `days` days from `from`.
+#[tauri::command]
+fn planned_days(state: State<AppState>, from: String, days: i64) -> CmdResult<Vec<(Option<i64>, Option<i64>)>> {
+    let d = date(&from)?;
+    with(&state, |db| db.planned_days(d, days))
+}
+
+#[tauri::command]
+fn list_time_off(state: State<AppState>) -> CmdResult<Vec<TimeOff>> {
+    with(&state, |db| db.list_time_off())
+}
+
+#[tauri::command]
+fn save_time_off(state: State<AppState>, time_off: TimeOff) -> CmdResult<i64> {
+    with(&state, |db| db.save_time_off(&time_off))
+}
+
+#[tauri::command]
+fn delete_time_off(state: State<AppState>, id: i64) -> CmdResult<()> {
+    with(&state, |db| db.delete_time_off(id))
+}
+
+#[tauri::command]
+fn time_off_status(state: State<AppState>, today: String) -> CmdResult<fitledger_core::time_off::TimeOffStatus> {
+    let d = date(&today)?;
+    with(&state, |db| db.time_off_status(d))
+}
+
+#[tauri::command]
+fn good_days(state: State<AppState>, today: String) -> CmdResult<fitledger_core::good_days::GoodDays> {
+    let d = date(&today)?;
+    with(&state, |db| db.good_days(d))
+}
+
+#[tauri::command]
+fn year_recap(state: State<AppState>, year: i32, today: String) -> CmdResult<fitledger_core::recap::YearRecap> {
+    let d = date(&today)?;
+    with(&state, |db| db.year_recap(year, d))
 }
 
 #[tauri::command]
@@ -1602,7 +1643,7 @@ pub fn run() {
             muscles, list_exercises, exercise_info, update_exercise, create_exercise, exercise_stats, volume_response,
             muscle_sets, weekly_muscle_sets, last_trained, workouts_per_period, streak, workout_series, discomfort_points,
             list_templates, save_template, archive_template, template_from_workout, active_schedule, save_schedule, routine_review, apply_routine_fix,
-            suggestion, projected_weekly_sets, muscle_targets, set_muscle_target, current_goal, set_goal, edit_goal, goal_history, progress_health, lift_status, dismiss_lift, week_progress, lift_goal, set_lift_goal, delete_lift_goal, phase_compare, list_phases, save_phase, delete_phase,
+            suggestion, planned_days, list_time_off, save_time_off, delete_time_off, time_off_status, good_days, year_recap, projected_weekly_sets, muscle_targets, set_muscle_target, current_goal, set_goal, edit_goal, goal_history, progress_health, lift_status, dismiss_lift, week_progress, lift_goal, set_lift_goal, delete_lift_goal, phase_compare, list_phases, save_phase, delete_phase,
             propose_from_history, apply_history_proposal, programs, install_program, routine_text, routine_resources, preview_routine, import_routine,
             progress_report, report_numbers, share_pdf, save_text, share_text, copy_text, paste_text,
             weigh_ins, add_weigh_in, update_weigh_in, update_measurement, delete_weigh_in, inbody_fields, inbody_scans, save_inbody_scan, delete_inbody_scan, norm_reference, exercise_comparison, comparable_exercises, strength_balance,

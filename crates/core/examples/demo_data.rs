@@ -333,6 +333,7 @@ fn main() {
         cycle_length: 7,
         days,
         optional: Vec::new(),
+        off: Default::default(),
     })
     .unwrap();
 

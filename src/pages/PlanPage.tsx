@@ -19,6 +19,7 @@ import { ExercisePicker } from "../components/ExercisePicker";
 import { ReorderDialog, useHoldToDrag, type Grab } from "../components/ReorderDialog";
 import { RoutineReviewTab } from "../components/RoutineReview";
 import { TargetRange } from "../charts/TargetRange";
+import { TimeOffList } from "../components/TimeOff";
 import { formatClock, formatDate } from "../format";
 import { saveOrShareText } from "../platform";
 import { syncWorkoutReminder } from "../workoutReminder";
@@ -814,6 +815,7 @@ function PhasesTab() {
           </div>
         </section>
       )}
+      <TimeOffList />
     </>
   );
 }

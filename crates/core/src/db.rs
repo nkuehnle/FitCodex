@@ -390,6 +390,15 @@ ALTER TABLE workout_set ADD COLUMN started_at_local TEXT;
 ALTER TABLE workout_set ADD COLUMN ended_at_local TEXT;
 ALTER TABLE workout_set ADD COLUMN max_hr INTEGER;
 ALTER TABLE workout_set ADD COLUMN hr_auto INTEGER NOT NULL DEFAULT 0;
+"#, r#"
+-- Migration 15: time off (sick, travelling, injured, a break). end_date is the last day off, NULL
+-- until you're back.
+CREATE TABLE time_off (
+    id         INTEGER PRIMARY KEY,
+    kind       TEXT NOT NULL CHECK (kind IN ('sick', 'travel', 'injured', 'break')),
+    start_date TEXT NOT NULL,
+    end_date   TEXT
+);
 "#];
 
 pub(crate) const MIGRATION_COUNT: usize = MIGRATIONS.len();

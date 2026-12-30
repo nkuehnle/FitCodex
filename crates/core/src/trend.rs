@@ -12,6 +12,7 @@ use chrono::NaiveDate;
 use crate::Result;
 use crate::db::Db;
 use crate::stats::{e1rm, rep_bucket};
+use crate::time_off::Off;
 
 /// Sets above this many reps say little about strength and are left out.
 pub const MAX_TREND_REPS: i64 = 15;
@@ -88,8 +89,9 @@ pub fn matched_change(before: &[SessionBest], after: &[SessionBest]) -> Option<C
 
 /// The plateau the sessions end in, if any: at least `STALL_SESSIONS` sessions over `STALL_DAYS`
 /// days since the best was last raised by `PROGRESS_STEP`. Pass a recent window (a few months),
-/// oldest first, so that rebuilding after a break or a cut counts as progress.
-pub fn stall(sessions: &[SessionBest]) -> Option<Stall> {
+/// oldest first, so that rebuilding after a break or a cut counts as progress. Days off don't
+/// count towards the time.
+pub fn stall(sessions: &[SessionBest], off: &Off) -> Option<Stall> {
     // `mark` is the best at the last session that counted as progress, so a slow creep of small
     // gains still adds up to progress.
     let mut mark = 0.0_f64;
@@ -102,7 +104,7 @@ pub fn stall(sessions: &[SessionBest]) -> Option<Stall> {
     }
     let last = sessions.last()?;
     let after = &sessions[at + 1..];
-    if after.len() < STALL_SESSIONS || (last.date - sessions[at].date).num_days() < STALL_DAYS {
+    if after.len() < STALL_SESSIONS || (last.date - sessions[at].date).num_days() - off.days_in(sessions[at].date, last.date) < STALL_DAYS {
         return None;
     }
     // Climbing back towards the old best (after a break, a deload or a cut) isn't a plateau.
@@ -188,21 +190,30 @@ mod tests {
     }
 
     #[test]
+    fn days_off_are_not_plateau_days() {
+        let s: Vec<SessionBest> = [2, 4, 6, 27, 30].iter().map(|&i| SessionBest { date: d("2026-11-01") + chrono::Duration::days(i), e1rm: 100.0, by_reps: BTreeMap::new() }).collect();
+        assert!(stall(&s, &Off::default()).is_some());
+        let mut db = Db::open_in_memory().unwrap();
+        db.save_time_off(&crate::time_off::TimeOff { id: None, kind: "travel".into(), start_date: "2026-11-10".into(), end_date: Some("2026-11-20".into()) }).unwrap();
+        assert_eq!(stall(&s, &db.off().unwrap()), None);
+    }
+
+    #[test]
     fn plateau_needs_sessions_and_time() {
         let run = |values: &[f64]| -> Vec<SessionBest> {
             values.iter().enumerate().map(|(i, &v)| SessionBest { date: d("2026-08-03") + chrono::Duration::days(7 * i as i64), e1rm: v, by_reps: BTreeMap::new() }).collect()
         };
         // Still climbing.
-        assert_eq!(stall(&run(&[100.0, 102.0, 104.0, 106.0, 108.0])), None);
+        assert_eq!(stall(&run(&[100.0, 102.0, 104.0, 106.0, 108.0]), &Off::default()), None);
         // Four sessions and four weeks at or under the best (a 0.5 % wobble isn't progress).
-        let s = stall(&run(&[100.0, 104.0, 104.0, 103.0, 104.5, 104.0])).unwrap();
+        let s = stall(&run(&[100.0, 104.0, 104.0, 103.0, 104.5, 104.0]), &Off::default()).unwrap();
         assert_eq!((s.since, s.sessions), (d("2026-08-10"), 4));
         assert!((s.peak - 104.5).abs() < 1e-9);
         // Three sessions isn't enough yet.
-        assert_eq!(stall(&run(&[100.0, 104.0, 104.0, 103.0, 104.0])), None);
+        assert_eq!(stall(&run(&[100.0, 104.0, 104.0, 103.0, 104.0]), &Off::default()), None);
         // A slow creep adds up to progress.
-        assert_eq!(stall(&run(&[100.0, 100.6, 101.2, 101.8, 102.4, 103.0])), None);
+        assert_eq!(stall(&run(&[100.0, 100.6, 101.2, 101.8, 102.4, 103.0]), &Off::default()), None);
         // Building back after a drop is progress, not a plateau.
-        assert_eq!(stall(&run(&[100.0, 90.0, 92.0, 94.0, 96.0, 98.0])), None);
+        assert_eq!(stall(&run(&[100.0, 90.0, 92.0, 94.0, 96.0, 98.0]), &Off::default()), None);
     }
 }

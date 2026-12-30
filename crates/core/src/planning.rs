@@ -9,6 +9,7 @@ use serde::{Deserialize, Serialize};
 use crate::db::Db;
 use crate::stats::week_start;
 use crate::templates::Template;
+use crate::time_off::Off;
 use crate::{Error, Result};
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -24,6 +25,9 @@ pub struct Schedule {
     /// Optional activity (a template) per rest day. Never planned, missed or counted.
     #[serde(default)]
     pub optional: Vec<Option<i64>>,
+    /// Days it pauses for (filled in by `active_schedule`).
+    #[serde(skip)]
+    pub off: Off,
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq)]
@@ -183,14 +187,16 @@ impl Schedule {
         self.optional.get(i).copied().flatten()
     }
 
+    /// Time off has no planned day. A cycle waits and picks up where it left off; a weekly
+    /// schedule goes on with the weekday you're back.
     fn day_index(&self, d: NaiveDate) -> Option<usize> {
         let start = parse_date(&self.start_date).ok()?;
-        if d < start {
+        if d < start || self.off.contains(d) {
             return None;
         }
         Some(match self.kind.as_str() {
             "weekly" => d.weekday().num_days_from_monday() as usize,
-            _ => ((d - start).num_days() % self.cycle_length.max(1)) as usize,
+            _ => ((d - start).num_days() - self.off.days_in(start, d)).rem_euclid(self.cycle_length.max(1)) as usize,
         })
     }
 
@@ -201,8 +207,13 @@ impl Schedule {
             "weekly" => week_start(d).max(start),
             _ => {
                 let len = self.cycle_length.max(1);
-                let k = (d - start).num_days().div_euclid(len);
-                start + Duration::days(k * len)
+                let mut left = ((d - start).num_days() - self.off.days_in(start, d - Duration::days(1))).rem_euclid(len);
+                let mut first = d;
+                while left > 0 {
+                    first -= Duration::days(1);
+                    left -= i64::from(!self.off.contains(first));
+                }
+                first
             }
         }
     }
@@ -278,7 +289,7 @@ impl Db {
                 *slot = t;
             }
         }
-        Ok(Some(Schedule { id: Some(id), name, kind, start_date, cycle_length: len, days, optional }))
+        Ok(Some(Schedule { id: Some(id), name, kind, start_date, cycle_length: len, days, optional, off: self.off()? }))
     }
 
     /// Saves a schedule and makes it the active one.
@@ -343,6 +354,12 @@ impl Db {
         let Some(s) = self.active_schedule()? else { return Ok(None) };
         let done = self.done_templates(s.window_start(today))?;
         Ok(Some(suggest(&s, today, &done)))
+    }
+
+    /// The workout and the optional activity planned on each of `days` days from `from`.
+    pub fn planned_days(&self, from: NaiveDate, days: i64) -> Result<Vec<(Option<i64>, Option<i64>)>> {
+        let Some(s) = self.active_schedule()? else { return Ok(Vec::new()) };
+        Ok((0..days).map(|i| from + Duration::days(i)).map(|d| (s.planned(d), s.optional_on(d))).collect())
     }
 
     /// Weekly sets per muscle the active schedule produces, optionally with one template
@@ -660,6 +677,7 @@ impl Db {
             cycle_length: 7,
             days,
             optional: Vec::new(),
+            off: Off::default(),
         })?;
         Ok(uncertain)
     }
@@ -709,6 +727,7 @@ mod tests {
             cycle_length: 7,
             days: vec![Some(LIMB_A), Some(TORSO_A), None, Some(LIMB_B), Some(TORSO_B), None, None],
             optional: Vec::new(),
+            off: Off::default(),
         }
     }
 
@@ -809,6 +828,7 @@ mod tests {
             cycle_length: 6,
             days: vec![Some(TORSO_A), Some(LIMB_A), None, Some(TORSO_B), Some(LIMB_B), None],
             optional: Vec::new(),
+            off: Off::default(),
         };
         assert_eq!(s.planned(d("2026-11-01")), Some(TORSO_A));
         assert_eq!(s.planned(d("2026-11-03")), None);
@@ -821,6 +841,38 @@ mod tests {
         // Next cycle: the old miss is gone.
         let r = suggest(&s, d("2026-11-07"), &[(d("2026-11-01"), TORSO_A)]);
         assert_eq!(ids(&r), [(TORSO_A, "today")]);
+    }
+
+    #[test]
+    fn time_off_pauses_the_schedule() {
+        let mut db = Db::open_in_memory().unwrap();
+        let t = |db: &mut Db, name: &str| {
+            db.save_template(&Template { id: None, name: name.into(), notes: None, color: None, exercises: vec![], last_done: None }).unwrap()
+        };
+        let (a, b) = (t(&mut db, "A"), t(&mut db, "B"));
+        let mut out = |kind: &str, from: &str, to: Option<&str>| {
+            db.conn().execute("DELETE FROM time_off", []).unwrap();
+            db.save_time_off(&crate::time_off::TimeOff { id: None, kind: "sick".into(), start_date: from.into(), end_date: to.map(Into::into) }).unwrap();
+            let days = if kind == "weekly" { vec![Some(a), None, None, Some(b), None, None, None] } else { vec![Some(a), Some(b), None] };
+            let len = days.len() as i64;
+            db.save_schedule(&Schedule { kind: kind.into(), cycle_length: len, start_date: "2026-11-02".into(), days, ..weekly() }).unwrap();
+            db.active_schedule().unwrap().unwrap()
+        };
+        // Weekly: sick Monday to Wednesday isn't a missed Monday, and Thursday is still Thursday.
+        let s = out("weekly", "2026-11-02", Some("2026-11-04"));
+        let r = suggest(&s, d("2026-11-03"), &[]);
+        assert_eq!((ids(&r), r.next.as_ref().unwrap().planned_date.clone()), (vec![], "2026-11-05".to_string()));
+        assert_eq!(ids(&suggest(&s, d("2026-11-05"), &[])), [(b, "today")]);
+        // A / B / rest: off on the second and third day, so B waits until the fourth.
+        let s = out("cycle", "2026-11-03", Some("2026-11-04"));
+        let plan: Vec<_> = (2..10).map(|i| s.planned(d(&format!("2026-11-{i:02}")))).collect();
+        assert_eq!(plan, [Some(a), None, None, Some(b), None, Some(a), Some(b), None]);
+        assert_eq!(s.window_start(d("2026-11-05")), d("2026-11-02"));
+        assert_eq!(s.window_start(d("2026-11-08")), d("2026-11-07"));
+        assert_eq!(ids(&suggest(&s, d("2026-11-05"), &[(d("2026-11-02"), a)])), [(b, "today")]);
+        // Off until further notice: nothing planned.
+        let r = suggest(&out("weekly", "2026-11-02", None), d("2026-11-05"), &[]);
+        assert!(r.items.is_empty() && r.next.is_none());
     }
 
     #[test]
