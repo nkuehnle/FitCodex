@@ -34,12 +34,6 @@ export function formatClock(s: number | null): string {
   return h > 0 ? `${h}:${String(m).padStart(2, "0")}:${sec}` : `${m}:${sec}`;
 }
 
-export function formatDistance(m: number | null, unit: WeightUnit): string {
-  if (m == null) return "";
-  // Imperial weight users get miles, metric users km.
-  return unit === "lb" ? `${(m / 1609.344).toFixed(2)} mi` : `${(m / 1000).toFixed(2)} km`;
-}
-
 /** Parses "YYYY-MM-DD HH:MM:SS" as a local wall-clock time. */
 export function parseLocal(s: string): Date {
   const [d, t = "00:00:00"] = s.split(" ");
@@ -81,7 +75,12 @@ export const EQUIPMENT_LABELS: Record<string, string> = {
 
 /** Now as "YYYY-MM-DD HH:MM:00" local time (the format weigh-ins are stored in). */
 export function nowLocal(): string {
-  const d = new Date();
+  return `${localTime(Date.now()).slice(0, 16)}:00`;
+}
+
+/** Epoch milliseconds as local wall-clock "YYYY-MM-DD HH:MM:SS". */
+export function localTime(ms: number): string {
+  const d = new Date(ms);
   const p = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:00`;
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
 }

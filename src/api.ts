@@ -95,6 +95,9 @@ export interface NameReview {
 }
 
 export interface BestSet {
+  floors: number | null;
+  steps: number | null;
+  watts: number | null;
   weight_kg: number | null;
   reps: number | null;
   distance_m: number | null;
@@ -121,6 +124,10 @@ export interface WorkoutCard {
 
 export interface SetView {
   id: number;
+  floors: number | null;
+  steps: number | null;
+  watts: number | null;
+  max_hr: number | null;
   set_type: "normal" | "warmup" | "drop" | "failure";
   weight_kg: number | null;
   reps: number | null;
@@ -203,6 +210,8 @@ export interface WearableSummary {
   weights: number;
   activities: number;
   workouts_hr: number;
+  /** Timed cardio segments that got heart rate. */
+  segments_hr?: number;
   days: number;
   /** Body-composition scans added or filled in (smart scales' apps). */
   scans?: number;
@@ -226,6 +235,9 @@ export interface Counts {
 
 /** One cardio session (an exercise in a finished workout): totals over its segments. */
 export interface CardioSession {
+  floors: number | null;
+  steps: number | null;
+  watts: number | null;
   workout_id: number;
   exercise_id: number;
   name: string;
@@ -238,6 +250,9 @@ export interface CardioSession {
 }
 
 export interface CardioEntry {
+  floors: number | null;
+  steps: number | null;
+  watts: number | null;
   exercise_id: number;
   at: string;
   distance_m: number | null;
@@ -248,8 +263,8 @@ export interface CardioEntry {
 }
 
 export interface PrView {
-  /** Cardio kinds: distance and duration are session totals; pace is speed in m/s. */
-  kind: "e1rm" | "weight" | "volume" | "rep_max" | "reps" | "distance" | "duration" | "pace";
+  /** Cardio kinds: distance, duration, floors and steps are session totals; pace is speed in m/s; watts an average. */
+  kind: "e1rm" | "weight" | "volume" | "rep_max" | "reps" | "distance" | "duration" | "pace" | "floors" | "steps" | "watts";
   reps: number | null;
   value: number;
   previous: number | null;
@@ -416,6 +431,9 @@ export interface DiscomfortPoint {
 }
 
 export interface PrevSet {
+  floors: number | null;
+  steps: number | null;
+  watts: number | null;
   set_type: string;
   weight_kg: number | null;
   reps: number | null;
@@ -447,6 +465,12 @@ export interface SetUpdate {
   rpe?: number | null;
   avg_hr?: number | null;
   kcal?: number | null;
+  floors?: number | null;
+  steps?: number | null;
+  watts?: number | null;
+  /** When a cardio segment was timed: the watch's heart rate is read over this. */
+  started_at_local?: string;
+  ended_at_local?: string;
   completed?: boolean;
 }
 

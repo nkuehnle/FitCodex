@@ -50,6 +50,8 @@ import kotlinx.coroutines.launch
 @InvokeArg
 class HrWindowArg {
     var workoutId: Long = 0
+    /** Set for one timed cardio segment instead of the whole workout. */
+    var setId: Long? = null
     var start: String = ""
     var end: String = ""
     var utcOffsetMin: Int? = null
@@ -217,6 +219,7 @@ class HealthConnectPlugin(private val activity: Activity) : Plugin(activity) {
                 val avg = hr[HeartRateRecord.BPM_AVG] ?: continue
                 workoutHr.put(JSObject().apply {
                     put("workout_id", w.workoutId)
+                    put("set_id", w.setId)
                     put("avg_hr", avg)
                     put("max_hr", hr[HeartRateRecord.BPM_MAX])
                 })

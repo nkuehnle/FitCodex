@@ -72,6 +72,9 @@ pub struct WorkSet {
     pub reps: Option<i64>,
     pub distance_m: Option<f64>,
     pub duration_s: Option<f64>,
+    pub floors: Option<f64>,
+    pub steps: Option<i64>,
+    pub watts: Option<f64>,
     /// Local start time of the workout, `YYYY-MM-DD HH:MM:SS`.
     pub at: String,
 }
@@ -266,7 +269,8 @@ impl Db {
         let warmups = self.count_warmups()?;
         let mut stmt = self.conn().prepare_cached(
             "SELECT s.id, w.id, w.name, we.id, we.exercise_id, s.set_type, s.weight_kg, s.reps, s.distance_m, s.duration_s,
-                    w.started_at_local, coalesce(we.load_mode, e.load_mode, 'total'), coalesce(e.load_mode, 'total')
+                    w.started_at_local, coalesce(we.load_mode, e.load_mode, 'total'), coalesce(e.load_mode, 'total'),
+                    s.floors, s.steps, s.watts
              FROM workout_set s
              JOIN workout_exercise we ON we.id = s.workout_exercise_id
              JOIN workout w ON w.id = we.workout_id
@@ -295,6 +299,9 @@ impl Db {
                 distance_m: r.get(8)?,
                 duration_s: r.get(9)?,
                 at: r.get(10)?,
+                floors: r.get(13)?,
+                steps: r.get(14)?,
+                watts: r.get(15)?,
             })
         })?;
         Ok(rows.collect::<rusqlite::Result<_>>()?)
@@ -781,7 +788,8 @@ const EPS: f64 = 1e-6;
 /// Kinds: `e1rm`, `weight` (heaviest set), `volume` (session), `rep_max` (heaviest weight for at
 /// least N reps), `reps` (most reps in a set without added weight); for cardio and timed work
 /// (sets without reps): `distance` and `duration` (session totals) and `pace` (fastest average
-/// speed over a session of at least 400 m, in m/s).
+/// speed over a session of at least 400 m, in m/s), `floors` and `steps` (session totals) and
+/// `watts` (highest average power over at least 2 minutes).
 pub fn detect_prs(sets: &[WorkSet], formula: Formula) -> Vec<PrEvent> {
     #[derive(Default)]
     struct Best {
@@ -793,6 +801,9 @@ pub fn detect_prs(sets: &[WorkSet], formula: Formula) -> Vec<PrEvent> {
         distance: Option<f64>,
         duration: Option<f64>,
         speed: Option<f64>,
+        floors: Option<f64>,
+        steps: Option<f64>,
+        watts: Option<f64>,
     }
     let mut best: HashMap<i64, Best> = HashMap::new();
     let mut events = Vec::new();
@@ -896,6 +907,22 @@ pub fn detect_prs(sets: &[WorkSet], formula: Formula) -> Vec<PrEvent> {
                 emit("pace", None, v, b.speed, None);
                 b.speed = max_opt(b.speed, Some(v));
             }
+            let floors: f64 = working.iter().filter_map(|s| s.floors).sum();
+            if floors > 0.0 {
+                emit("floors", None, floors, b.floors, None);
+                b.floors = max_opt(b.floors, Some(floors));
+            }
+            let steps = working.iter().filter_map(|s| s.steps).sum::<i64>() as f64;
+            if steps > 0.0 {
+                emit("steps", None, steps, b.steps, None);
+                b.steps = max_opt(b.steps, Some(steps));
+            }
+            let powered = || working.iter().filter(|s| s.watts.unwrap_or(0.0) > 0.0 && s.duration_s.unwrap_or(0.0) > 0.0);
+            if powered().map(|s| s.duration_s.unwrap()).sum::<f64>() >= 120.0 {
+                let v = crate::cardio::average_watts(powered().map(|s| (s.watts, s.duration_s))).unwrap();
+                emit("watts", None, v, b.watts, None);
+                b.watts = max_opt(b.watts, Some(v));
+            }
         }
     }
     events
@@ -946,6 +973,9 @@ mod tests {
             reps: Some(r),
             distance_m: None,
             duration_s: None,
+            floors: None,
+            steps: None,
+            watts: None,
             at: at.into(),
         }
     }

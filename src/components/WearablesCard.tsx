@@ -8,6 +8,7 @@ export function summaryText(s: WearableSummary): string {
   const parts = [
     s.activities && `${s.activities} cardio session${s.activities === 1 ? "" : "s"}`,
     s.workouts_hr && `heart rate on ${s.workouts_hr} workout${s.workouts_hr === 1 ? "" : "s"}`,
+    s.segments_hr && `heart rate on ${s.segments_hr} timed cardio set${s.segments_hr === 1 ? "" : "s"}`,
     s.weights && `${s.weights} weigh-in${s.weights === 1 ? "" : "s"}`,
     s.scans && `${s.scans} body-composition scan${s.scans === 1 ? "" : "s"}`,
     s.held && `${s.held} weigh-in${s.held === 1 ? "" : "s"} to check under Measure`,
@@ -146,7 +147,7 @@ export function WearablesCard() {
     <section className="card">
       <h2 className="section-title">Watch & health apps</h2>
       <p className="small muted">
-        Runs, rides and other cardio become cardio sessions. Heart rate from your watch is added to workouts you log here, weigh-ins go to
+        Runs, rides and other cardio become cardio sessions. Heart rate from your watch is added to workouts you log here and to cardio you time in them, weigh-ins go to
         your weight, and sleep, resting heart rate, HRV and steps show on the Today card. Something you already logged here is never
         doubled.
       </p>

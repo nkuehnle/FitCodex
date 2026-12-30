@@ -57,10 +57,12 @@ pub struct DayHealth {
     pub steps: Option<i64>,
 }
 
-/// Heart rate over a workout's time, from all-day heart rate samples.
+/// Heart rate over a workout's time, or over one timed cardio segment, from all-day samples.
 #[derive(Debug, Clone, Deserialize, Serialize, PartialEq)]
 pub struct WorkoutHr {
     pub workout_id: i64,
+    #[serde(default)]
+    pub set_id: Option<i64>,
     pub avg_hr: Option<i64>,
     pub max_hr: Option<i64>,
 }
@@ -98,6 +100,9 @@ pub struct WearableSummary {
     pub activities: usize,
     /// Workouts that got heart rate.
     pub workouts_hr: usize,
+    /// Timed cardio segments that got heart rate.
+    #[serde(default)]
+    pub segments_hr: usize,
     pub days: usize,
     /// Body-composition scans added or filled in.
     #[serde(default)]
@@ -107,10 +112,12 @@ pub struct WearableSummary {
     pub held: usize,
 }
 
-/// A finished workout without heart rate, for reading heart rate samples over its time.
+/// A finished workout without heart rate, or a timed cardio segment in one, for reading heart rate
+/// samples over its time.
 #[derive(Debug, Clone, Serialize, PartialEq)]
 pub struct HrWindow {
     pub workout_id: i64,
+    pub set_id: Option<i64>,
     pub start: String,
     pub end: String,
     pub utc_offset_min: Option<i64>,
@@ -217,6 +224,14 @@ impl Db {
             if h.avg_hr.is_none() {
                 continue;
             }
+            if let Some(set) = h.set_id {
+                out.segments_hr += tx.execute(
+                    "UPDATE workout_set SET avg_hr = ?2, max_hr = ?3, hr_auto = 1
+                     WHERE id = ?1 AND (avg_hr IS NULL OR hr_auto = 1) AND (avg_hr IS NOT ?2 OR max_hr IS NOT ?3)",
+                    params![set, h.avg_hr, h.max_hr],
+                )?;
+                continue;
+            }
             out.workouts_hr += tx.execute(
                 "UPDATE workout SET avg_hr = ?2, max_hr = ?3 WHERE id = ?1 AND avg_hr IS NULL",
                 params![h.workout_id, h.avg_hr, h.max_hr],
@@ -270,14 +285,23 @@ impl Db {
         Ok(out)
     }
 
-    /// Finished workouts since `since` (local time) that have a duration but no heart rate yet.
+    /// Finished workouts since `since` (local time) that have a duration but no heart rate yet, and
+    /// their timed cardio segments. Segments are read again while recent, since a watch may have
+    /// sent only part of one by the last sync; a heart rate typed in by hand is left alone.
     pub fn hr_windows(&self, since: &str) -> Result<Vec<HrWindow>> {
         let mut stmt = self.conn().prepare(
-            "SELECT id, started_at_local, datetime(started_at_local, '+' || duration_s || ' seconds'), utc_offset_min
+            "SELECT id, NULL, started_at_local, datetime(started_at_local, '+' || duration_s || ' seconds'), utc_offset_min
              FROM workout WHERE finished = 1 AND avg_hr IS NULL AND duration_s > 0 AND started_at_local >= ?1
-             ORDER BY started_at_local",
+             UNION ALL
+             SELECT w.id, s.id, s.started_at_local, s.ended_at_local, w.utc_offset_min
+             FROM workout_set s JOIN workout_exercise we ON we.id = s.workout_exercise_id JOIN workout w ON w.id = we.workout_id
+             WHERE w.finished = 1 AND s.completed = 1 AND s.ended_at_local > s.started_at_local
+               AND (s.avg_hr IS NULL OR s.hr_auto = 1) AND w.started_at_local >= ?1
+             ORDER BY 3, 2",
         )?;
-        let rows = stmt.query_map([since], |r| Ok(HrWindow { workout_id: r.get(0)?, start: r.get(1)?, end: r.get(2)?, utc_offset_min: r.get(3)? }))?;
+        let rows = stmt.query_map([since], |r| {
+            Ok(HrWindow { workout_id: r.get(0)?, set_id: r.get(1)?, start: r.get(2)?, end: r.get(3)?, utc_offset_min: r.get(4)? })
+        })?;
         Ok(rows.collect::<rusqlite::Result<_>>()?)
     }
 
@@ -466,7 +490,7 @@ mod tests {
             body_comp: vec![],
         };
         let s = db.import_wearable(&data).unwrap();
-        assert_eq!(s, WearableSummary { weights: 1, activities: 1, workouts_hr: 1, days: 1, scans: 0, held: 0 });
+        assert_eq!(s, WearableSummary { weights: 1, activities: 1, segments_hr: 0, workouts_hr: 1, days: 1, scans: 0, held: 0 });
         let d = db.workout_detail(push).unwrap().unwrap();
         assert_eq!((d.avg_hr, d.max_hr), (Some(110), Some(130)));
         let runs = db.cardio_sessions().unwrap();
@@ -495,12 +519,54 @@ mod tests {
             .unwrap();
         let id = db.conn().last_insert_rowid();
         let w = db.hr_windows("2026-10-01 00:00:00").unwrap();
-        assert_eq!(w, [HrWindow { workout_id: id, start: "2026-11-01 18:00:00".into(), end: "2026-11-01 19:00:00".into(), utc_offset_min: Some(-360) }]);
+        assert_eq!(w, [HrWindow { workout_id: id, set_id: None, start: "2026-11-01 18:00:00".into(), end: "2026-11-01 19:00:00".into(), utc_offset_min: Some(-360) }]);
         let s = db
-            .import_wearable(&WearableImport { workout_hr: vec![WorkoutHr { workout_id: id, avg_hr: Some(120), max_hr: Some(160) }], ..Default::default() })
+            .import_wearable(&WearableImport { workout_hr: vec![WorkoutHr { workout_id: id, set_id: None, avg_hr: Some(120), max_hr: Some(160) }], ..Default::default() })
             .unwrap();
         assert_eq!(s.workouts_hr, 1);
         assert!(db.hr_windows("2026-10-01 00:00:00").unwrap().is_empty());
+    }
+
+    #[test]
+    fn timed_segments_get_their_own_heart_rate() {
+        use crate::live::SetUpdate;
+        let mut db = Db::open_in_memory().unwrap();
+        let stairs = db.exercise_id("stair-climber").unwrap().unwrap();
+        db.conn()
+            .execute_batch(&format!(
+                "INSERT INTO workout (id, name, started_at_local, duration_s, utc_offset_min, finished) VALUES (1, 'Legs', '2026-11-01 18:00:00', 3600, -360, 1);
+                 INSERT INTO workout_exercise (id, workout_id, position, source_name, exercise_id) VALUES (1, 1, 0, 'Stair Climber', {stairs});
+                 INSERT INTO workout_set (id, workout_exercise_id, position, set_type, duration_s) VALUES (1, 1, 0, 'normal', 600), (2, 1, 1, 'normal', 300);"
+            ))
+            .unwrap();
+        let timed = SetUpdate {
+            started_at_local: Some("2026-11-01 18:40:00".into()),
+            ended_at_local: Some("2026-11-01 18:50:00".into()),
+            ..Default::default()
+        };
+        db.update_set(1, &timed).unwrap();
+        // The whole workout, and only the segment that was timed.
+        let segments = |db: &Db| db.hr_windows("2026-10-01 00:00:00").unwrap().into_iter().filter(|w| w.set_id.is_some()).collect::<Vec<_>>();
+        let w = segments(&db);
+        assert_eq!(w, [HrWindow { workout_id: 1, set_id: Some(1), start: "2026-11-01 18:40:00".into(), end: "2026-11-01 18:50:00".into(), utc_offset_min: Some(-360) }]);
+        let sync = |db: &mut Db, avg, max| {
+            let hr = WorkoutHr { workout_id: 1, set_id: Some(1), avg_hr: Some(avg), max_hr: Some(max) };
+            db.import_wearable(&WearableImport { workout_hr: vec![hr], ..Default::default() }).unwrap().segments_hr
+        };
+        let hr = |db: &Db| {
+            let s = &db.workout_detail(1).unwrap().unwrap().exercises[0].sets[0];
+            (s.avg_hr, s.max_hr)
+        };
+        // The watch sends the rest of the segment later: the average is updated, once.
+        assert_eq!(sync(&mut db, 140, 150), 1);
+        assert_eq!(sync(&mut db, 148, 171), 1);
+        assert_eq!(sync(&mut db, 148, 171), 0);
+        assert_eq!(hr(&db), (Some(148), Some(171)));
+        // A heart rate typed in by hand stays.
+        db.update_set(1, &SetUpdate { avg_hr: Some(Some(155)), ..Default::default() }).unwrap();
+        assert!(segments(&db).is_empty());
+        assert_eq!(sync(&mut db, 148, 171), 0);
+        assert_eq!(hr(&db), (Some(155), None));
     }
 
     #[test]

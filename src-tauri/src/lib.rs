@@ -1067,7 +1067,7 @@ async fn health_connect_sync(app: tauri::AppHandle, state: State<'_, AppState>) 
     })?;
     let windows: Vec<_> = windows
         .iter()
-        .map(|w| serde_json::json!({ "workoutId": w.workout_id, "start": w.start, "end": w.end, "utcOffsetMin": w.utc_offset_min }))
+        .map(|w| serde_json::json!({ "workoutId": w.workout_id, "setId": w.set_id, "start": w.start, "end": w.end, "utcOffsetMin": w.utc_offset_min }))
         .collect();
     let data = health_connect_call(&app, "read", serde_json::json!({ "since": since, "windows": windows })).await?;
     let data: fitledger_core::wearables::WearableImport = serde_json::from_value(data).map_err(|e| e.to_string())?;

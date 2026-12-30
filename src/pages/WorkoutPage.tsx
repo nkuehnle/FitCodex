@@ -1,13 +1,15 @@
 import { ask } from "../components/Modal";
 import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
-import { api, type ExerciseView, type Muscle, type Previous, type SetView, type WorkoutDetail } from "../api";
+import { api, type ExerciseView, type Muscle, type PrevSet, type Previous, type SetView, type WorkoutDetail } from "../api";
 import { navigate, usePrefs } from "../App";
 import { ExercisePicker } from "../components/ExercisePicker";
 import { Modal } from "../components/Modal";
 import { ReorderDialog, useHoldToDrag, type Grab } from "../components/ReorderDialog";
+import { Stopwatch, useStopwatch, type Timed } from "../components/Stopwatch";
+import { MetricLabel } from "./CardioPage";
 import { RestTimer, useRestTimer } from "../components/RestTimer";
 import { clearNudges, useWorkoutNudges } from "../nudges";
-import { paceMode, paceText } from "../cardio";
+import { cardioMetrics, cardioRateText, parseTime, type CardioMetric, type CardioValues } from "../cardio";
 import { addToSuperset, blocks, missedSets, removeFromSuperset, rounds, workingRounds } from "../supersets";
 import { useStored } from "../useStored";
 import { EQUIPMENT_LABELS, formatClock, formatWeight, parseLocal, setLabel, toUnit } from "../format";
@@ -419,6 +421,18 @@ function ExerciseBlock({
   const update = (u: Parameters<typeof api.updateWorkoutExercise>[1]) => run(() => api.updateWorkoutExercise(e.id, u));
   const perHand = e.load_mode === "per_hand";
   const kind = e.kind ?? "weight_reps";
+  // Cardio: which of the machine's numbers to log (floors or steps, meters or watts). What's
+  // already logged decides, then your last choice for this exercise.
+  const metrics = cardioMetrics(e.name, unit);
+  const [picked, setPicked] = useState<string | null>(null);
+  const [usual, setUsual] = useStored<string | null>(`cardio-metric:${e.exercise_id}`, null);
+  const logged = (sets?: CardioValues[]) => metrics.find((m) => sets?.some((s) => s[m.field] != null))?.label;
+  const wanted = picked ?? logged(e.sets) ?? usual ?? logged(prev?.sets);
+  const metric = metrics.find((m) => m.label === wanted) ?? metrics[0];
+  const watch = useStopwatch(`cardio-stopwatch:${e.id}`);
+  // The segment being timed, or the next unfinished one if that's gone or already ticked.
+  const open = e.sets.filter((s) => !s.completed);
+  const timedSet = (open.find((s) => s.id === watch.target) ?? open[0])?.id;
   const reps = e.rep_min && e.rep_max && e.rep_min !== e.rep_max ? `${e.rep_min}–${e.rep_max}` : (e.rep_max ?? e.rep_min);
   const target =
     e.target_sets && reps ? `${e.target_sets} × ${reps}` : e.target_sets ? `${e.target_sets} sets` : reps ? `${reps} reps` : null;
@@ -501,7 +515,16 @@ function ExerciseBlock({
         </div>
       )}
 
-      {live && kind === "distance_duration" && <CardioStopwatch e={e} onChanged={onChanged} />}
+      {live && kind === "distance_duration" && (
+        <Stopwatch
+          watch={watch}
+          onStart={() => run(async () => watch.start(timedSet ?? (await api.addSet(e.id))))}
+          onStop={() => {
+            const t = watch.stop();
+            if (t) run(async () => api.updateSet(timedSet ?? (await api.addSet(e.id)), t));
+          }}
+        />
+      )}
       {!letter && (
         <table className="set-table">
           <thead>
@@ -510,7 +533,16 @@ function ExerciseBlock({
               <th>Previous</th>
               {kind === "distance_duration" ? (
                 <>
-                  <th>{unit === "lb" ? "mi" : "km"}</th>
+                  <th>
+                    <MetricLabel
+                      metrics={metrics}
+                      metric={metric}
+                      onPick={(m) => {
+                        setPicked(m.label);
+                        setUsual(m.label);
+                      }}
+                    />
+                  </th>
                   <th>Time</th>
                 </>
               ) : kind === "duration" ? (
@@ -535,6 +567,16 @@ function ExerciseBlock({
                 {...x}
                 name={e.name}
                 kind={kind}
+                metric={metric}
+                stopTimer={
+                  x.s.id === timedSet && (watch.running || watch.stopped)
+                    ? () => {
+                        const t = watch.stop();
+                        watch.clear();
+                        return t;
+                      }
+                    : undefined
+                }
                 missed={missed?.has(x.s.id)}
                 onChanged={onChanged}
                 onError={onError}
@@ -731,16 +773,22 @@ function SetRow({
   onCompleted,
   suggestKg,
   name = "",
+  metric,
+  stopTimer,
   missed,
   pair,
 }: {
   s: SetView;
   label: string;
-  p?: { weight_kg: number | null; reps: number | null; distance_m: number | null; duration_s: number | null };
+  p?: PrevSet;
   /** Suggested weight for this set (shown in the empty weight box instead of last time's). */
   suggestKg?: number | null;
   /** Exercise name (cardio: picks pace, speed or /500 m). */
   name?: string;
+  /** Cardio: which of the machine's numbers the first box is. */
+  metric?: CardioMetric;
+  /** On the segment being timed: ticking it stops the timer and records its time. */
+  stopTimer?: () => Timed | null;
   kind: string;
   /** Its superset partner's set in this round is ticked and this one isn't. */
   missed?: boolean;
@@ -751,14 +799,14 @@ function SetRow({
   onCompleted: (done: boolean) => void;
 }) {
   const { unit } = usePrefs();
-  const distUnit = unit === "lb" ? 1609.344 : 1000;
   const fmtNum = (v: number | null, d = 2) => (v == null ? "" : String(Math.round(v * 10 ** d) / 10 ** d));
-  const [a, setA] = useState(""); // weight / distance / seconds
+  const amount = (v?: CardioValues) => (metric && v?.[metric.field] != null ? fmtNum(v[metric.field]! / metric.factor, metric.digits) : "");
+  const [a, setA] = useState(""); // weight / distance (or floors, watts, …) / seconds
   const [b, setB] = useState(""); // reps / time
   const first = useRef(true);
   useEffect(() => {
     if (kind === "distance_duration") {
-      setA(fmtNum(s.distance_m != null ? s.distance_m / distUnit : null));
+      setA(amount(s));
       setB(s.duration_s != null ? formatClock(s.duration_s) : "");
     } else if (kind === "duration") {
       setA(fmtNum(s.duration_s, 0));
@@ -768,11 +816,11 @@ function SetRow({
     }
     first.current = false;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [s.id, s.weight_kg, s.reps, s.distance_m, s.duration_s, unit, kind]);
+  }, [s.id, s.weight_kg, s.reps, metric && s[metric.field], s.duration_s, unit, kind, metric?.label]);
 
   const placeholderA =
     kind === "distance_duration"
-      ? fmtNum(p?.distance_m != null ? p.distance_m / distUnit : null)
+      ? amount(p)
       : kind === "duration"
         ? fmtNum(p?.duration_s ?? null, 0)
         : (suggestKg ?? p?.weight_kg) != null
@@ -783,25 +831,20 @@ function SetRow({
   const prevText = !p
     ? "—"
     : kind === "distance_duration"
-      ? `${fmtNum(p.distance_m != null ? p.distance_m / distUnit : null)} · ${placeholderB}`
+      ? [placeholderA, placeholderB].filter(Boolean).join(" · ") || "—"
       : kind === "duration"
         ? `${fmtNum(p.duration_s, 0)}s`
         : p.weight_kg
           ? `${formatWeight(p.weight_kg, unit)} × ${p.reps ?? "?"}`
           : `${p.reps ?? "?"} reps`;
 
-  const parseClock = (t: string): number | null => {
-    if (!t.trim()) return null;
-    // Accepts "25:30", "1:05:00" and the "45s" shown for short times.
-    const parts = t.trim().replace(/s$/i, "").split(":").map(Number);
-    if (parts.some(Number.isNaN)) return null;
-    return parts.reduce((acc, v) => acc * 60 + v, 0);
-  };
-
   function values(useFallback: boolean) {
     const va = a.trim() || (useFallback ? placeholderA : "");
     const vb = b.trim() || (useFallback ? placeholderB : "");
-    if (kind === "distance_duration") return { distance_m: va ? Number(va) * distUnit : null, duration_s: parseClock(vb) };
+    if (kind === "distance_duration") {
+      const n = va ? Number(va) * metric!.factor : null;
+      return { [metric!.field]: metric!.field === "steps" && n != null ? Math.round(n) : n, duration_s: parseTime(vb) };
+    }
     if (kind === "duration") return { duration_s: va ? Number(va) : null };
     const w = va === "" ? (kind === "weight_reps" ? null : 0) : Number(va);
     return { weight_kg: w == null ? null : unit === "lb" ? w * KG_PER_LB : w, reps: vb === "" ? null : Math.round(Number(vb)) };
@@ -817,7 +860,7 @@ function SetRow({
     const v = values(true);
     const missing =
       kind === "distance_duration"
-        ? v.distance_m == null && v.duration_s == null
+        ? (v as CardioValues)[metric!.field] == null && v.duration_s == null
         : kind === "duration"
           ? v.duration_s == null
           : (v as { reps: number | null }).reps == null;
@@ -833,7 +876,8 @@ function SetRow({
       onCompleted(false);
       return;
     }
-    const v = collect();
+    const timed = stopTimer?.();
+    const v = timed ? { ...values(true), ...timed } : collect();
     if (!v) return onError("Enter the set first (nothing to copy from last time).");
     await api.updateSet(s.id, { ...v, completed: true }).catch((x) => onError(String(x)));
     onChanged();
@@ -917,27 +961,28 @@ function CardioExtra({
   onChanged,
 }: {
   s: SetView;
-  values: { distance_m?: number | null; duration_s?: number | null };
+  values: CardioValues;
   name: string;
   unit: "kg" | "lb";
   onChanged: () => void;
 }) {
   const [hr, setHr] = useState(s.avg_hr != null ? String(s.avg_hr) : "");
   const [kcal, setKcal] = useState(s.kcal != null ? String(Math.round(s.kcal)) : "");
-  const pace = paceText(values.distance_m ?? null, values.duration_s ?? null, paceMode(name), unit);
+  const pace = cardioRateText(values, name, unit);
   const num = (t: string) => (t.trim() === "" ? null : Number(t));
   return (
     <tr className="cardio-extra">
       <td />
       <td colSpan={4}>
         <div className="row small muted cardio-extra-row">
-          <span className="cardio-pace">{pace ?? "pace —"}</span>
+          <span className="cardio-pace">{pace}</span>
           <label>
             ♥
             <input
               className="input mini-input"
               inputMode="numeric"
-              placeholder="avg bpm"
+              placeholder="bpm"
+              aria-label="Average heart rate"
               value={hr}
               onChange={(x) => setHr(x.target.value)}
               onBlur={() => num(hr) !== s.avg_hr && api.updateSet(s.id, { avg_hr: num(hr) }).then(onChanged)}
@@ -957,62 +1002,6 @@ function CardioExtra({
         </div>
       </td>
     </tr>
-  );
-}
-
-/** Stopwatch for a cardio exercise: Stop puts the time into the next unfinished segment. The start
- *  time is kept on the device, so it keeps running if the app is closed. */
-function CardioStopwatch({ e, onChanged }: { e: ExerciseView; onChanged: () => void }) {
-  const key = `cardio-stopwatch:${e.id}`;
-  const read = () => {
-    try {
-      return Number(localStorage.getItem(key)) || null;
-    } catch {
-      return null;
-    }
-  };
-  const [start, setStart] = useState<number | null>(read);
-  const [now, setNow] = useState(Date.now());
-  useEffect(() => {
-    if (!start) return;
-    const t = setInterval(() => setNow(Date.now()), 500);
-    return () => clearInterval(t);
-  }, [start]);
-  const save = (v: number | null) => {
-    setStart(v);
-    try {
-      if (v) localStorage.setItem(key, String(v));
-      else localStorage.removeItem(key);
-    } catch {
-      /* storage unavailable */
-    }
-  };
-  const stop = async () => {
-    const secs = Math.round((Date.now() - start!) / 1000);
-    save(null);
-    // The next unfinished segment, or a new one when they're all done.
-    const next = e.sets.find((x) => !x.completed)?.id ?? (await api.addSet(e.id));
-    await api.updateSet(next, { duration_s: secs });
-    onChanged();
-  };
-  return (
-    <div className="row small cardio-stopwatch">
-      {start ? (
-        <>
-          <strong className="elapsed">⏱ {formatClock((now - start) / 1000)}</strong>
-          <button className="button small primary" onClick={stop}>
-            ■ Stop
-          </button>
-          <button className="link-btn small" onClick={() => save(null)}>
-            Reset
-          </button>
-        </>
-      ) : (
-        <button className="button small" onClick={() => save(Date.now())}>
-          ▶ Start stopwatch
-        </button>
-      )}
-    </div>
   );
 }
 

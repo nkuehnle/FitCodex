@@ -379,6 +379,17 @@ CREATE TABLE pending_weigh_in (
     rejected          INTEGER NOT NULL DEFAULT 0,
     UNIQUE (source, measured_at_local)
 );
+"#, r#"
+-- Migration 14: cardio in the machine's own numbers (floors or steps on a stair climber, average
+-- watts on a rower), when a segment was timed, and the watch's heart rate over exactly that time.
+-- hr_auto = 1 when avg_hr came from the watch: a later sync may improve it, never a typed value.
+ALTER TABLE workout_set ADD COLUMN floors REAL;
+ALTER TABLE workout_set ADD COLUMN steps INTEGER;
+ALTER TABLE workout_set ADD COLUMN watts REAL;
+ALTER TABLE workout_set ADD COLUMN started_at_local TEXT;
+ALTER TABLE workout_set ADD COLUMN ended_at_local TEXT;
+ALTER TABLE workout_set ADD COLUMN max_hr INTEGER;
+ALTER TABLE workout_set ADD COLUMN hr_auto INTEGER NOT NULL DEFAULT 0;
 "#];
 
 pub(crate) const MIGRATION_COUNT: usize = MIGRATIONS.len();

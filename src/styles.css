@@ -2712,7 +2712,7 @@ label.flagged {
   align-items: center;
 }
 .cardio-extra-row .mini-input {
-  width: 5.2em;
+  width: 4.4em;
   padding: 3px 6px;
   margin-left: 4px;
 }
@@ -2720,6 +2720,15 @@ label.flagged {
   font-variant-numeric: tabular-nums;
   min-width: 6.5em;
   color: var(--text);
+}
+/* "Floors ▾" in place of a column heading or form label: no taller than the plain text. */
+.metric-select {
+  border: none;
+  background: none;
+  padding: 0;
+  font: inherit;
+  color: var(--accent);
+  cursor: pointer;
 }
 .cardio-stopwatch {
   margin: 4px 0 8px;

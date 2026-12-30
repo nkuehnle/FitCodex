@@ -18,14 +18,13 @@ import { isoDate } from "../charts/RangePicker";
 import { templateColor, useChartTheme, type ChartTheme } from "../charts/theme";
 import { ShareButton } from "../share/ShareDialog";
 import { StartPanel } from "../components/StartPanel";
-import { distText, paceMode, paceText } from "../cardio";
+import { cardioAmounts, cardioText, paceMode, paceText } from "../cardio";
 import { TodayCard } from "../components/TodayCard";
 import { WorkoutLifts } from "../components/Standing";
 import {
   EQUIPMENT_LABELS,
   formatClock,
   formatDate,
-  formatDistance,
   formatDuration,
   formatTime,
   formatVolume,
@@ -157,7 +156,7 @@ function Feed({ selectedId }: { selectedId: number | null }) {
               <li key={i} className="superset-row" data-group={e.superset ?? undefined}>
                 <span className="ex-name">
                   {/* Cardio reads "Running" (one segment) rather than "1 × Running". */}
-                  {e.best?.reps == null && e.best?.distance_m != null && e.sets === 1 ? "" : `${e.sets} × `}
+                  {e.best && e.best.reps == null && cardioAmounts(e.best, e.name, unit).length > 0 && e.sets === 1 ? "" : `${e.sets} × `}
                   {e.name}
                 </span>
                 <span className="muted">{e.best && bestText(e.best, unit, e.name)}</span>
@@ -173,12 +172,10 @@ function Feed({ selectedId }: { selectedId: number | null }) {
   );
 }
 
-/** Heaviest set, or for cardio the session's distance · time · pace. */
+/** Heaviest set, or for cardio the session's distance (or floors, watts, …) · time · pace. */
 export function bestText(b: BestSet, unit: WeightUnit, name = ""): string {
   if (b.reps != null) return b.weight_kg ? `${formatWeight(b.weight_kg, unit)} ${unit} × ${b.reps}` : `${b.reps} reps`;
-  return [formatDistance(b.distance_m, unit), formatClock(b.duration_s), paceText(b.distance_m, b.duration_s, paceMode(name), unit)]
-    .filter(Boolean)
-    .join(" · ");
+  return cardioText(b, name, unit);
 }
 
 // ---- Calendar ---------------------------------------------------------------------------------------
@@ -320,6 +317,9 @@ export const PR_TAG: Record<PrView["kind"], string> = {
   volume: "Vol",
   pace: "Pace",
   distance: "Distance",
+  floors: "Floors",
+  steps: "Steps",
+  watts: "Power",
   duration: "Time",
 };
 
@@ -343,7 +343,12 @@ export function prText(p: PrView, unit: WeightUnit): string {
     case "reps":
       return `${p.value} reps`;
     case "distance":
-      return `Longest ${distText(p.value, unit)}`;
+      return `Longest ${cardioAmounts({ distance_m: p.value }, p.exercise_name, unit)}`;
+    case "floors":
+    case "steps":
+      return `Most ${cardioAmounts({ [p.kind]: p.value }, p.exercise_name, unit)}`;
+    case "watts":
+      return `Highest average ${Math.round(p.value)} W`;
     case "duration":
       return `Longest ${formatClock(p.value)}`;
     case "pace":
@@ -516,7 +521,13 @@ function Detail({ id, summary }: { id: number; summary: boolean }) {
                           ? s.weight_kg
                             ? `${formatWeight(s.weight_kg, unit)} ${unit} × ${s.reps}`
                             : `${s.reps} reps`
-                          : [formatDistance(s.distance_m, unit), formatClock(s.duration_s)].filter(Boolean).join(" · ")}
+                          : [
+                              ...cardioAmounts(s, e.name, unit),
+                              formatClock(s.duration_s),
+                              s.avg_hr && `♥ ${s.avg_hr}${s.max_hr ? ` (max ${s.max_hr})` : ""}`,
+                            ]
+                              .filter(Boolean)
+                              .join(" · ")}
                       </td>
                       <td className="muted small right">{s.rest_s ? `rest ${s.rest_s}s` : ""}</td>
                     </tr>

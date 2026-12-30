@@ -40,6 +40,15 @@ pub struct SetUpdate {
     pub avg_hr: Option<Option<i64>>,
     #[serde(default, with = "double_option")]
     pub kcal: Option<Option<f64>>,
+    #[serde(default, with = "double_option")]
+    pub floors: Option<Option<f64>>,
+    #[serde(default, with = "double_option")]
+    pub steps: Option<Option<i64>>,
+    #[serde(default, with = "double_option")]
+    pub watts: Option<Option<f64>>,
+    /// When a cardio segment was timed (local): the watch's heart rate is read over this.
+    pub started_at_local: Option<String>,
+    pub ended_at_local: Option<String>,
     pub completed: Option<bool>,
 }
 
@@ -92,6 +101,9 @@ pub struct PrevSet {
     pub reps: Option<i64>,
     pub distance_m: Option<f64>,
     pub duration_s: Option<f64>,
+    pub floors: Option<f64>,
+    pub steps: Option<i64>,
+    pub watts: Option<f64>,
 }
 
 /// What happened last time for one exercise of the live workout.
@@ -360,7 +372,10 @@ impl Db {
         let last = self.last_session_of(exercise_id, None, Some(workout_id))?;
         let sets = match last {
             Some(we) => self.set_count(we)?,
-            None => DEFAULT_SETS,
+            None => {
+                let kind: Option<String> = self.conn().query_row("SELECT kind FROM exercise WHERE id = ?1", [exercise_id], |r| r.get(0))?;
+                if kind.as_deref() == Some("distance_duration") { 1 } else { DEFAULT_SETS }
+            }
         };
         let warmups = self.warmup_count(last)?;
         let rest = self.remembered_rest(exercise_id, template_id, None)?;
@@ -470,10 +485,27 @@ impl Db {
             c.execute("UPDATE workout_set SET rpe = ?2 WHERE id = ?1", params![set_id, v])?;
         }
         if let Some(v) = u.avg_hr {
-            c.execute("UPDATE workout_set SET avg_hr = ?2 WHERE id = ?1", params![set_id, v])?;
+            c.execute("UPDATE workout_set SET avg_hr = ?2, max_hr = NULL, hr_auto = 0 WHERE id = ?1", params![set_id, v])?;
         }
         if let Some(v) = u.kcal {
             c.execute("UPDATE workout_set SET kcal = ?2 WHERE id = ?1", params![set_id, v])?;
+        }
+        if let Some(v) = u.floors {
+            c.execute("UPDATE workout_set SET floors = ?2 WHERE id = ?1", params![set_id, v])?;
+        }
+        if let Some(v) = u.steps {
+            c.execute("UPDATE workout_set SET steps = ?2 WHERE id = ?1", params![set_id, v])?;
+        }
+        if let Some(v) = u.watts {
+            c.execute("UPDATE workout_set SET watts = ?2 WHERE id = ?1", params![set_id, v])?;
+        }
+        for (col, v) in [("started_at_local", &u.started_at_local), ("ended_at_local", &u.ended_at_local)] {
+            if let Some(v) = v {
+                if crate::strong::parse_datetime(v).is_none() {
+                    return Err(Error::Format(format!("bad date/time {v:?}")));
+                }
+                c.execute(&format!("UPDATE workout_set SET {col} = ?2 WHERE id = ?1"), params![set_id, v])?;
+            }
         }
         if let Some(v) = u.completed {
             c.execute("UPDATE workout_set SET completed = ?2 WHERE id = ?1", params![set_id, v])?;
@@ -679,11 +711,20 @@ impl Db {
                         prev.progression = progression_hint(&self.recent_tops(ex, workout_id, &started)?, target, intent.as_deref());
                     }
                     let mut ss = self.conn().prepare_cached(
-                        "SELECT set_type, weight_kg, reps, distance_m, duration_s FROM workout_set WHERE workout_exercise_id = ?1 ORDER BY position",
+                        "SELECT set_type, weight_kg, reps, distance_m, duration_s, floors, steps, watts FROM workout_set WHERE workout_exercise_id = ?1 ORDER BY position",
                     )?;
                     prev.sets = ss
                         .query_map([last_we], |r| {
-                            Ok(PrevSet { set_type: r.get(0)?, weight_kg: r.get(1)?, reps: r.get(2)?, distance_m: r.get(3)?, duration_s: r.get(4)? })
+                            Ok(PrevSet {
+                                set_type: r.get(0)?,
+                                weight_kg: r.get(1)?,
+                                reps: r.get(2)?,
+                                distance_m: r.get(3)?,
+                                duration_s: r.get(4)?,
+                                floors: r.get(5)?,
+                                steps: r.get(6)?,
+                                watts: r.get(7)?,
+                            })
                         })?
                         .collect::<rusqlite::Result<_>>()?;
                     prev.at = Some(at);

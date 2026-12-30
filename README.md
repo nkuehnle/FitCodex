@@ -75,8 +75,11 @@ from **Settings → Import, export & backup → Restore…**.
   **Paste routine**.
 - **Perform again:** repeat any past workout. When you finish, the app asks whether to update the
   template.
-- **Cardio:** runs, rides and rows with live pace (or speed, or /500 m), average heart rate,
-  calories, a stopwatch, and cardio PRs.
+- **Cardio in the machine's own numbers:** floors or steps on a stair climber, meters or watts on a
+  rower or ski erg, distance or watts on a bike, with live pace (or speed, or /500 m), calories and
+  cardio PRs. Time it with a **Start/Stop timer** that keeps running if you leave the app, or type
+  the time yourself. If your watch shares with Health Connect, its average and highest heart rate
+  over exactly the time you timed are filled in at a later sync.
 
 ### Progress
 

@@ -14,6 +14,10 @@ const set = (completed: boolean, reps: number | null = 10): SetView => ({
   completed,
   avg_hr: null,
   kcal: null,
+  floors: null,
+  steps: null,
+  watts: null,
+  max_hr: null,
 });
 
 let nextId = 1;

@@ -1,30 +1,24 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { api, type CardioSession, type ExerciseInfo } from "../api";
 import { usePrefs } from "../App";
 import { BarChart } from "../charts/BarChart";
 import { TimeSeriesChart } from "../charts/TimeSeriesChart";
 import { ShareButton } from "../share/ShareDialog";
-import { distText, paceMode, paceText, paceValue, weeklyCardio } from "../cardio";
+import { cardioAmounts, cardioMetrics, cardioRate, cardioRateText, cardioText, distText, parseTime, weeklyCardio, type CardioMetric } from "../cardio";
 import { ProgressHeader } from "../components/ProgressHeader";
+import { Stopwatch, useStopwatch, type StopwatchState } from "../components/Stopwatch";
 import { formatClock, formatDate, nowLocal, parseLocal } from "../format";
 
-const M_PER_MI = 1609.344;
 const DEFAULT_GOAL_MIN = 150; // a common weekly guideline for moderate cardio
-
-/** "25:30", "1:05:00", "45s" or plain minutes ("25") → seconds. */
-export function parseTime(t: string): number | null {
-  const parts = t.trim().replace(/s$/i, "").split(":").map(Number);
-  if (!t.trim() || parts.some((n) => Number.isNaN(n))) return null;
-  if (parts.length === 1) return /s$/i.test(t.trim()) ? parts[0] : parts[0] * 60;
-  return parts.reduce((acc, v) => acc * 60 + v, 0);
-}
 
 /** Progress → Cardio: weekly minutes against a goal, each activity's pace trend, and quick logging. */
 export default function CardioPage({ log }: { log?: boolean }) {
   const { unit } = usePrefs();
   const [sessions, setSessions] = useState<CardioSession[] | null>(null);
   const [goal, setGoal] = useState(DEFAULT_GOAL_MIN);
-  const [logging, setLogging] = useState(!!log);
+  const watch = useStopwatch("cardio-stopwatch:log");
+  // A session being timed keeps its form open.
+  const [logging, setLogging] = useState(!!log || watch.running || watch.stopped);
   const load = () => api.cardioSessions().then(setSessions);
   useEffect(() => {
     load();
@@ -55,6 +49,7 @@ export default function CardioPage({ log }: { log?: boolean }) {
         </div>
         {logging && (
           <LogCardio
+            watch={watch}
             onSaved={() => {
               setLogging(false);
               load();
@@ -127,33 +122,32 @@ export default function CardioPage({ log }: { log?: boolean }) {
 export function CardioActivity({ sessions }: { sessions: CardioSession[] }) {
   const { unit } = usePrefs();
   const name = sessions[0]?.name ?? "";
-  const mode = paceMode(name);
-  const timed = sessions.filter((s) => s.distance_m && s.duration_s);
   const last = sessions[sessions.length - 1];
-  const value = (s: CardioSession) => paceValue(s.distance_m!, s.duration_s!, mode, unit);
-  // Faster is lower for pace and /500 m, higher for speed.
-  const better = (a: number, b: number) => (mode === "speed" ? a > b : a < b);
+  const rate = cardioRate(name, unit, last);
+  const value = (s: CardioSession) => rate.value(s)!;
+  const timed = sessions.filter((s) => rate.value(s) != null);
+  const better = (a: number, b: number) => (rate.lowerIsFaster ? a < b : a > b);
   const best = timed.reduce<CardioSession | null>((b, s) => (!b || better(value(s), value(b)) ? s : b), null);
   const recent = timed.slice(-6, -1);
   const usual = recent.length ? recent.reduce((n, s) => n + value(s), 0) / recent.length : null;
-  const lastV = last?.distance_m && last.duration_s ? value(last) : null;
+  const lastV = rate.value(last);
   const diff = lastV != null && usual != null ? lastV - usual : null;
   const diffText =
-    diff == null || Math.abs(diff) < (mode === "speed" ? 0.05 : 1)
+    diff == null || Math.abs(diff) < rate.step
       ? null
-      : mode === "speed"
-        ? `${diff > 0 ? "+" : "−"}${Math.abs(diff).toFixed(1)} ${unit === "lb" ? "mph" : "km/h"} vs your usual`
-        : `${formatClock(Math.abs(diff))} ${diff < 0 ? "faster" : "slower"} than your usual`;
-  const total = sessions.reduce((n, s) => n + (s.distance_m ?? 0), 0);
-  const minutes = sessions.reduce((n, s) => n + (s.duration_s ?? 0), 0) / 60;
-  const paceLabel = mode === "speed" ? (unit === "lb" ? "mph" : "km/h") : mode === "split500" ? "/500m" : unit === "lb" ? "/mi" : "/km";
+      : rate.lowerIsFaster
+        ? `${formatClock(Math.abs(diff))} ${diff < 0 ? "faster" : "slower"} than your usual`
+        : `${diff > 0 ? "+" : "−"}${rate.text(Math.abs(diff))} ${rate.unit} vs your usual`;
+  const sum = (f: (s: CardioSession) => number | null) => sessions.reduce((n, s) => n + (f(s) ?? 0), 0);
+  const totals = cardioAmounts({ distance_m: sum((s) => s.distance_m), floors: sum((s) => s.floors), steps: sum((s) => s.steps) }, name, unit);
+  const minutes = sum((s) => s.duration_s) / 60;
 
   return (
     <section className="card">
       <h2 className="section-title">{name}</h2>
       {last && (
         <p className="small">
-          Last: <strong>{[last.distance_m ? distText(last.distance_m, unit) : null, last.duration_s ? formatClock(last.duration_s) : null, paceText(last.distance_m, last.duration_s, mode, unit)].filter(Boolean).join(" · ")}</strong>
+          Last: <strong>{cardioText(last, name, unit)}</strong>
           {last.avg_hr ? ` · ♥ ${Math.round(last.avg_hr)}` : ""} <span className="muted">({formatDate(last.at)})</span>
           {diffText && (
             <>
@@ -167,33 +161,59 @@ export function CardioActivity({ sessions }: { sessions: CardioSession[] }) {
         <span>
           {sessions.length} session{sessions.length === 1 ? "" : "s"}
         </span>
-        {total > 0 && <span>{distText(total, unit)} total</span>}
+        {totals.length > 0 && <span>{totals.join(" · ")} total</span>}
         <span>{Math.round(minutes)} min</span>
         {best && (
           <span>
-            Best {paceText(best.distance_m, best.duration_s, mode, unit)} ({formatDate(best.at)})
+            Best {rate.text(value(best))} {rate.unit} ({formatDate(best.at)})
           </span>
         )}
       </div>
       {timed.length >= 2 && (
         <TimeSeriesChart
-          title={`${name}: ${mode === "speed" ? "speed" : "pace"}`}
-          series={[{ id: "pace", label: mode === "speed" ? "Speed" : "Pace", points: timed.map((s) => ({ t: parseLocal(s.at), v: value(s) })) }]}
-          unit={paceLabel}
-          yFormat={(v) => (mode === "speed" ? v.toFixed(1) : formatClock(v))}
+          title={`${name}: ${rate.label.toLowerCase()}`}
+          series={[{ id: "pace", label: rate.label, points: timed.map((s) => ({ t: parseLocal(s.at), v: value(s) })) }]}
+          unit={rate.unit}
+          yFormat={rate.text}
           height={180}
         />
       )}
-      {timed.length >= 2 && mode !== "speed" && <p className="muted small">Lower is faster.</p>}
+      {timed.length >= 2 && rate.lowerIsFaster && <p className="muted small">Lower is faster.</p>}
     </section>
   );
 }
 
+/** The name of what's being logged; where the machine shows two (floors or steps), a menu to switch. */
+export function MetricLabel({
+  metrics,
+  metric,
+  onPick,
+}: {
+  metrics: CardioMetric[];
+  metric: CardioMetric;
+  onPick: (m: CardioMetric) => void;
+}) {
+  if (metrics.length === 1) return <>{metric.label}</>;
+  return (
+    <select
+      className="metric-select"
+      value={metric.label}
+      aria-label="What to log"
+      onChange={(e) => onPick(metrics.find((x) => x.label === e.target.value)!)}
+    >
+      {metrics.map((x) => (
+        <option key={x.label}>{x.label}</option>
+      ))}
+    </select>
+  );
+}
+
 /** Logs a session done outside a workout (a run outside, a class), as its own entry. */
-function LogCardio({ onSaved }: { onSaved: () => void }) {
+function LogCardio({ watch, onSaved }: { watch: StopwatchState; onSaved: () => void }) {
   const { unit } = usePrefs();
   const [options, setOptions] = useState<ExerciseInfo[]>([]);
-  const [f, setF] = useState({ exercise: 0, at: nowLocal().slice(0, 16).replace(" ", "T"), dist: "", time: "", hr: "", kcal: "", notes: "" });
+  const [f, setF] = useState({ exercise: 0, at: nowLocal().slice(0, 16).replace(" ", "T"), amount: "", time: "", hr: "", kcal: "", notes: "" });
+  const [metric, setMetric] = useState(0);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
     Promise.all([api.listExercises(true), api.listExercises(false)]).then(([used, all]) => {
@@ -201,29 +221,43 @@ function LogCardio({ onSaved }: { onSaved: () => void }) {
       const usedIds = new Set(cardio(used).map((x) => x.id));
       const list = [...cardio(used), ...cardio(all).filter((x) => !usedIds.has(x.id))];
       setOptions(list);
-      if (list.length) setF((v) => ({ ...v, exercise: list[0].id }));
+      // Back on the page while timing: the activity it was started for.
+      if (list.length) setF((v) => ({ ...v, exercise: (list.find((x) => x.id === watch.target) ?? list[0]).id }));
     });
   }, []);
-  const mode = useMemo(() => paceMode(options.find((o) => o.id === f.exercise)?.name ?? ""), [options, f.exercise]);
-  const distM = f.dist.trim() ? Number(f.dist) * (unit === "lb" ? M_PER_MI : 1000) : null;
+  const name = options.find((o) => o.id === f.exercise)?.name ?? "";
+  const metrics = cardioMetrics(name, unit);
+  const m = metrics[metric] ?? metrics[0];
+  const amount = f.amount.trim() ? Number(f.amount) * m.factor : null;
   const secs = parseTime(f.time);
-  const pace = paceText(distM, secs, mode, unit);
+  const rate = cardioRateText({ [m.field]: amount, duration_s: secs }, name, unit);
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
 
   async function save() {
     setError(null);
     if (!f.exercise) return setError("Pick an activity.");
-    if (distM == null && secs == null) return setError("Enter a distance or a time.");
+    if (amount != null && Number.isNaN(amount)) return setError(`${m.label} should be a number.`);
+    // Saving stops a running timer.
+    const timed = watch.stop();
+    const at = timed ? timed.started_at_local.slice(0, 16) : f.at.replace("T", " ");
+    const duration_s = timed?.duration_s ?? secs;
+    if (amount == null && duration_s == null) return setError(`Enter ${m.label === "Watts" ? "a time" : "an amount or a time"}.`);
+    if (m.field === "watts" && duration_s == null) return setError("Enter the time too.");
     try {
       await api.logCardio({
         exercise_id: f.exercise,
-        at: f.at.replace("T", " ") + ":00",
-        distance_m: distM,
-        duration_s: secs,
+        at: `${at}:00`,
+        distance_m: null,
+        floors: null,
+        steps: null,
+        watts: null,
+        [m.field]: m.field === "steps" && amount != null ? Math.round(amount) : amount,
+        duration_s,
         avg_hr: f.hr ? Number(f.hr) : null,
         kcal: f.kcal ? Number(f.kcal) : null,
         notes: f.notes.trim() || null,
       });
+      watch.clear();
       onSaved();
     } catch (e) {
       setError(String(e));
@@ -232,10 +266,18 @@ function LogCardio({ onSaved }: { onSaved: () => void }) {
 
   return (
     <div className="cardio-log">
+      <Stopwatch
+        watch={watch}
+        onStart={() => watch.start(f.exercise)}
+        onStop={() => {
+          const t = watch.stop();
+          if (t) setF({ ...f, time: formatClock(t.duration_s), at: t.started_at_local.slice(0, 16).replace(" ", "T") });
+        }}
+      />
       <div className="form-grid">
         <label>
           Activity
-          <select className="select" value={f.exercise} onChange={(e) => setF({ ...f, exercise: Number(e.target.value) })}>
+          <select className="select" value={f.exercise} onChange={(e) => setF({ ...f, exercise: Number(e.target.value), amount: "" })}>
             {options.map((o) => (
               <option key={o.id} value={o.id}>
                 {o.name}
@@ -248,8 +290,8 @@ function LogCardio({ onSaved }: { onSaved: () => void }) {
           <input className="input" type="datetime-local" value={f.at} onChange={set("at")} />
         </label>
         <label>
-          Distance ({unit === "lb" ? "mi" : "km"})
-          <input className="input" inputMode="decimal" value={f.dist} onChange={set("dist")} placeholder="3.1" />
+          <MetricLabel metrics={metrics} metric={m} onPick={(x) => setMetric(metrics.indexOf(x))} />
+          <input className="input" inputMode="decimal" value={f.amount} onChange={set("amount")} aria-label={m.label} />
         </label>
         <label>
           Time
@@ -269,7 +311,7 @@ function LogCardio({ onSaved }: { onSaved: () => void }) {
         <button className="button primary" onClick={save}>
           Save
         </button>
-        {pace && <span className="muted small">{pace}</span>}
+        {rate && <span className="muted small">{rate}</span>}
       </div>
       {error && <p className="error small">{error}</p>}
     </div>

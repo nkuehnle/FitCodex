@@ -12,6 +12,10 @@ pub struct BestSet {
     pub reps: Option<i64>,
     pub distance_m: Option<f64>,
     pub duration_s: Option<f64>,
+    pub floors: Option<f64>,
+    pub steps: Option<i64>,
+    /// Average over the timed segments that have it.
+    pub watts: Option<f64>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -49,6 +53,11 @@ pub struct SetView {
     /// Cardio: average heart rate and calories for the segment, if logged.
     pub avg_hr: Option<i64>,
     pub kcal: Option<f64>,
+    /// Cardio machines: floors or steps climbed, average power.
+    pub floors: Option<f64>,
+    pub steps: Option<i64>,
+    pub watts: Option<f64>,
+    pub max_hr: Option<i64>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -108,7 +117,8 @@ const EXERCISES_SQL: &str = "
     WHERE we.workout_id = ?1 ORDER BY we.position";
 
 const SETS_SQL: &str = "
-    SELECT id, set_type, weight_kg, reps, rpe, distance_m, duration_s, rest_s, completed, avg_hr, kcal
+    SELECT id, set_type, weight_kg, reps, rpe, distance_m, duration_s, rest_s, completed, avg_hr, kcal,
+           floors, steps, watts, max_hr
     FROM workout_set WHERE workout_exercise_id = ?1 ORDER BY position";
 
 fn load_factor(load_mode: &str) -> f64 {
@@ -129,11 +139,14 @@ fn best_set(sets: &[SetView]) -> Option<BestSet> {
     if let Some(best) = working.clone().filter(|s| s.reps.is_some()).max_by(|a, b| {
         a.weight_kg.unwrap_or(0.0).total_cmp(&b.weight_kg.unwrap_or(0.0)).then(a.reps.cmp(&b.reps))
     }) {
-        return Some(BestSet { weight_kg: best.weight_kg, reps: best.reps, distance_m: best.distance_m, duration_s: best.duration_s });
+        return Some(BestSet { weight_kg: best.weight_kg, reps: best.reps, distance_m: best.distance_m, duration_s: best.duration_s, floors: None, steps: None, watts: None });
     }
     let sum = |f: fn(&SetView) -> Option<f64>| working.clone().filter_map(f).reduce(|a, b| a + b);
-    let (distance_m, duration_s) = (sum(|s| s.distance_m), sum(|s| s.duration_s));
-    (distance_m.is_some() || duration_s.is_some()).then_some(BestSet { weight_kg: None, reps: None, distance_m, duration_s })
+    let (distance_m, duration_s, floors) = (sum(|s| s.distance_m), sum(|s| s.duration_s), sum(|s| s.floors));
+    let steps = working.clone().filter_map(|s| s.steps).reduce(|a, b| a + b);
+    let watts = crate::cardio::average_watts(working.clone().map(|s| (s.watts, s.duration_s)));
+    (distance_m.is_some() || duration_s.is_some() || floors.is_some() || steps.is_some() || watts.is_some())
+        .then_some(BestSet { weight_kg: None, reps: None, distance_m, duration_s, floors, steps, watts })
 }
 
 impl Db {
@@ -182,6 +195,10 @@ impl Db {
                         completed: r.get(8)?,
                         avg_hr: r.get(9)?,
                         kcal: r.get(10)?,
+                        floors: r.get(11)?,
+                        steps: r.get(12)?,
+                        watts: r.get(13)?,
+                        max_hr: r.get(14)?,
                     })
                 })?
                 .collect::<rusqlite::Result<_>>()?;
