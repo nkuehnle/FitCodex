@@ -212,6 +212,8 @@ export interface WearableSummary {
   workouts_hr: number;
   /** Timed cardio segments that got heart rate. */
   segments_hr?: number;
+  /** Kinds of data that couldn't be read; everything else was synced. */
+  errors?: string[];
   days: number;
   /** Body-composition scans added or filled in (smart scales' apps). */
   scans?: number;
@@ -224,6 +226,8 @@ export interface HealthConnectStatus {
   granted: number;
   total: number;
   synced_at: string | null;
+  /** What the last sync couldn't read. */
+  issue: string | null;
 }
 
 export interface Counts {

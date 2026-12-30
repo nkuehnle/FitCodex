@@ -14,7 +14,8 @@ export function summaryText(s: WearableSummary): string {
     s.held && `${s.held} weigh-in${s.held === 1 ? "" : "s"} to check under Measure`,
     s.days && `${s.days} day${s.days === 1 ? "" : "s"} of sleep/recovery`,
   ].filter(Boolean);
-  return parts.length ? `Added ${parts.join(", ")}.` : "Nothing new.";
+  const added = parts.length ? `Added ${parts.join(", ")}.` : "Nothing new.";
+  return s.errors?.length ? `${added} Couldn't read ${s.errors.join(", ")}; the next sync tries again.` : added;
 }
 
 /** Fired on `window` after a Health Connect sync added something, so screens can reload. */
@@ -28,7 +29,7 @@ export async function autoSyncHealthConnect() {
   if (s.available !== "yes" || s.granted === 0) return;
   if (s.synced_at && Date.now() - parseLocal(s.synced_at).getTime() < 15 * 60_000) return;
   const r = await api.healthConnectSync();
-  if (summaryText(r) !== "Nothing new.") window.dispatchEvent(new Event(HEALTH_SYNCED));
+  if (!summaryText(r).startsWith("Nothing new.")) window.dispatchEvent(new Event(HEALTH_SYNCED));
 }
 
 function HealthConnectSection() {
@@ -94,6 +95,7 @@ function HealthConnectSection() {
         </button>
       </div>
       {msg && <p className="small">{msg}</p>}
+      {!msg && status.issue && <p className="small warn">The last sync couldn't read: {status.issue}. It tries again at the next sync.</p>}
       <p className="small muted">
         Your watch's app has to share with Health Connect too. In Garmin Connect, look under Settings › Connected Apps › Health Connect;
         Fitbit and Oura have the same switch in their settings, and so do smart-scale apps such as Arboleaf (body fat, lean, bone and

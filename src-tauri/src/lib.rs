@@ -1034,11 +1034,12 @@ async fn health_connect_call(app: &tauri::AppHandle, method: &'static str, args:
     Err("Health Connect is only on Android".into())
 }
 
-/// { available: "yes" | "update" | "no", granted, total, synced_at }.
+/// { available: "yes" | "update" | "no", granted, total, synced_at, issue (what the last sync couldn't read) }.
 #[tauri::command]
 async fn health_connect_status(app: tauri::AppHandle, state: State<'_, AppState>) -> CmdResult<serde_json::Value> {
     let mut v = health_connect_call(&app, "status", serde_json::json!({})).await?;
     v["synced_at"] = with(&state, |db| db.setting("health_connect_synced_at"))?.into();
+    v["issue"] = with(&state, |db| db.setting("health_connect_issue"))?.filter(|s| !s.is_empty()).into();
     Ok(v)
 }
 
@@ -1069,11 +1070,21 @@ async fn health_connect_sync(app: tauri::AppHandle, state: State<'_, AppState>) 
         .iter()
         .map(|w| serde_json::json!({ "workoutId": w.workout_id, "setId": w.set_id, "start": w.start, "end": w.end, "utcOffsetMin": w.utc_offset_min }))
         .collect();
-    let data = health_connect_call(&app, "read", serde_json::json!({ "since": since, "windows": windows })).await?;
+    let data = match health_connect_call(&app, "read", serde_json::json!({ "since": since, "windows": windows })).await {
+        Ok(data) => data,
+        Err(e) => {
+            with(&state, |db| db.set_setting("health_connect_issue", &e))?;
+            return Err(e);
+        }
+    };
     let data: fitledger_core::wearables::WearableImport = serde_json::from_value(data).map_err(|e| e.to_string())?;
     let out = with(&state, |db| {
         let out = db.import_wearable(&data)?;
-        db.set_setting("health_connect_synced_at", &now.format(FMT).to_string())?;
+        db.set_setting("health_connect_issue", &out.errors.join(", "))?;
+        // After a partial read, the next sync starts from the same day so nothing is skipped.
+        if out.errors.is_empty() {
+            db.set_setting("health_connect_synced_at", &now.format(FMT).to_string())?;
+        }
         Ok(out)
     })?;
     weigh_in_reminder_check(&app, &state)?;

@@ -90,6 +90,9 @@ pub struct WearableImport {
     pub days: Vec<DayHealth>,
     #[serde(default)]
     pub workout_hr: Vec<WorkoutHr>,
+    /// Kinds of data that couldn't be read this time (the rest is imported).
+    #[serde(default)]
+    pub errors: Vec<String>,
 }
 
 /// What an import added.
@@ -110,6 +113,9 @@ pub struct WearableSummary {
     /// Weigh-ins held for you to check (they may be someone else's; see `pending`).
     #[serde(default)]
     pub held: usize,
+    /// Kinds of data that couldn't be read; the next sync covers the same days again.
+    #[serde(default)]
+    pub errors: Vec<String>,
 }
 
 /// A finished workout without heart rate, or a timed cardio segment in one, for reading heart rate
@@ -130,7 +136,7 @@ fn parse_time(s: &str) -> Result<NaiveDateTime> {
 impl Db {
     /// Adds what a watch or health app recorded. Safe to repeat with overlapping data.
     pub fn import_wearable(&mut self, data: &WearableImport) -> Result<WearableSummary> {
-        let mut out = WearableSummary::default();
+        let mut out = WearableSummary { errors: data.errors.clone(), ..Default::default() };
         // Weigh-ins from a scale's app are filed under its profile, like its body composition.
         let mut weight_sources = std::collections::HashMap::new();
         for w in &data.weights {
@@ -477,6 +483,7 @@ mod tests {
             .unwrap();
         let push: i64 = db.conn().last_insert_rowid();
         let data = WearableImport {
+            errors: vec![],
             weights: vec![WeightSample { at: "2026-11-01 07:00:00".into(), weight_kg: 80.0, source: "garmin".into() }],
             activities: vec![
                 act("hc:1", Some("running"), "2026-11-02 07:00:00", 1800.0, Some(150)),
@@ -490,7 +497,7 @@ mod tests {
             body_comp: vec![],
         };
         let s = db.import_wearable(&data).unwrap();
-        assert_eq!(s, WearableSummary { weights: 1, activities: 1, segments_hr: 0, workouts_hr: 1, days: 1, scans: 0, held: 0 });
+        assert_eq!(s, WearableSummary { weights: 1, activities: 1, segments_hr: 0, workouts_hr: 1, days: 1, scans: 0, held: 0, errors: vec![] });
         let d = db.workout_detail(push).unwrap().unwrap();
         assert_eq!((d.avg_hr, d.max_hr), (Some(110), Some(130)));
         let runs = db.cardio_sessions().unwrap();
@@ -562,6 +569,14 @@ mod tests {
         assert_eq!(sync(&mut db, 148, 171), 1);
         assert_eq!(sync(&mut db, 148, 171), 0);
         assert_eq!(hr(&db), (Some(148), Some(171)));
+        // Data that couldn't be read is reported, and what was read still counts.
+        let partial = WearableImport {
+            weights: vec![WeightSample { at: "2026-11-02 07:00:00".into(), weight_kg: 80.0, source: "garmin".into() }],
+            errors: vec!["heart rate (timeout)".into()],
+            ..Default::default()
+        };
+        let s = db.import_wearable(&partial).unwrap();
+        assert_eq!((s.weights, s.errors), (1, vec!["heart rate (timeout)".to_string()]));
         // A heart rate typed in by hand stays.
         db.update_set(1, &SetUpdate { avg_hr: Some(Some(155)), ..Default::default() }).unwrap();
         assert!(segments(&db).is_empty());

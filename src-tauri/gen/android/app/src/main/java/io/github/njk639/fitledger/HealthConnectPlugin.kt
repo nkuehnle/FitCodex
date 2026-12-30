@@ -42,6 +42,7 @@ import java.time.ZoneId
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import kotlin.reflect.KClass
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -165,9 +166,21 @@ class HealthConnectPlugin(private val activity: Activity) : Plugin(activity) {
         val since = parseLocal(a.since).atZone(zone).toInstant()
         val after = TimeRangeFilter.after(since)
         val out = JSObject()
+        // Each kind of data is read on its own: one that fails is reported and the rest still arrive.
+        val errors = linkedMapOf<String, String>()
+        suspend fun part(name: String, t: KClass<out Record>, read: suspend () -> Unit) {
+            if (!can(t)) return
+            try {
+                read()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                errors.putIfAbsent(name, e.message ?: e.javaClass.simpleName)
+            }
+        }
 
         val weights = JSArray()
-        if (can(WeightRecord::class)) {
+        part("weigh-ins", WeightRecord::class) {
             for (r in readRecords(c, WeightRecord::class, after)) {
                 weights.put(JSObject().apply {
                     put("at", local(r.time, r.zoneOffset))
@@ -177,11 +190,21 @@ class HealthConnectPlugin(private val activity: Activity) : Plugin(activity) {
             }
         }
         out.put("weights", weights)
-        out.put("body_comp", readBodyComp(c, ::can, after))
+        out.put("body_comp", JSArray())
+        try {
+            out.put("body_comp", readBodyComp(c, ::can, after))
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            errors["body composition"] = e.message ?: e.javaClass.simpleName
+        }
 
         val activities = JSArray()
-        if (can(ExerciseSessionRecord::class)) {
-            for (r in readRecords(c, ExerciseSessionRecord::class, after)) {
+        val sessions = mutableListOf<ExerciseSessionRecord>()
+        part("activities", ExerciseSessionRecord::class) { sessions += readRecords(c, ExerciseSessionRecord::class, after) }
+        for (r in sessions) {
+            // One that fails is left out whole, so the next sync can add it complete.
+            part("activities", ExerciseSessionRecord::class) {
                 val range = TimeRangeFilter.between(r.startTime, r.endTime)
                 val origin = setOf(r.metadata.dataOrigin)
                 val hr = if (can(HeartRateRecord::class)) {
@@ -209,14 +232,14 @@ class HealthConnectPlugin(private val activity: Activity) : Plugin(activity) {
         out.put("activities", activities)
 
         val workoutHr = JSArray()
-        if (can(HeartRateRecord::class)) {
-            for (w in a.windows) {
+        for (w in a.windows) {
+            part("heart rate", HeartRateRecord::class) {
                 val off = w.utcOffsetMin?.let { ZoneOffset.ofTotalSeconds(it * 60) }
                 fun inst(s: String) = if (off != null) parseLocal(s).toInstant(off) else parseLocal(s).atZone(zone).toInstant()
                 val hr = c.aggregate(
                     AggregateRequest(setOf(HeartRateRecord.BPM_AVG, HeartRateRecord.BPM_MAX), TimeRangeFilter.between(inst(w.start), inst(w.end))),
                 )
-                val avg = hr[HeartRateRecord.BPM_AVG] ?: continue
+                val avg = hr[HeartRateRecord.BPM_AVG] ?: return@part
                 workoutHr.put(JSObject().apply {
                     put("workout_id", w.workoutId)
                     put("set_id", w.setId)
@@ -231,7 +254,7 @@ class HealthConnectPlugin(private val activity: Activity) : Plugin(activity) {
         val days = sortedMapOf<String, JSObject>()
         fun day(d: LocalDate) = days.getOrPut(d.toString()) { JSObject().apply { put("date", d.toString()); put("source", "health_connect") } }
         val firstDay = since.atZone(zone).toLocalDate()
-        if (can(StepsRecord::class)) {
+        part("steps", StepsRecord::class) {
             val groups = c.aggregateGroupByPeriod(
                 AggregateGroupByPeriodRequest(
                     setOf(StepsRecord.COUNT_TOTAL),
@@ -241,7 +264,7 @@ class HealthConnectPlugin(private val activity: Activity) : Plugin(activity) {
             )
             for (g in groups) g.result[StepsRecord.COUNT_TOTAL]?.let { day(g.startTime.toLocalDate()).put("steps", it) }
         }
-        if (can(SleepSessionRecord::class)) {
+        part("sleep", SleepSessionRecord::class) {
             // The longest night ending on each morning (several apps may each record it).
             val best = mutableMapOf<LocalDate, Long>()
             for (r in readRecords(c, SleepSessionRecord::class, after)) {
@@ -254,7 +277,7 @@ class HealthConnectPlugin(private val activity: Activity) : Plugin(activity) {
             }
             for ((d, s) in best) day(d).put("sleep_s", s)
         }
-        if (can(RestingHeartRateRecord::class)) {
+        part("resting heart rate", RestingHeartRateRecord::class) {
             val low = mutableMapOf<LocalDate, Long>()
             for (r in readRecords(c, RestingHeartRateRecord::class, after)) {
                 val d = r.time.atOffset(r.zoneOffset ?: zone.rules.getOffset(r.time)).toLocalDate()
@@ -262,7 +285,7 @@ class HealthConnectPlugin(private val activity: Activity) : Plugin(activity) {
             }
             for ((d, v) in low) day(d).put("resting_hr", v)
         }
-        if (can(HeartRateVariabilityRmssdRecord::class)) {
+        part("heart rate variability", HeartRateVariabilityRmssdRecord::class) {
             val all = mutableMapOf<LocalDate, MutableList<Double>>()
             for (r in readRecords(c, HeartRateVariabilityRmssdRecord::class, after)) {
                 val d = r.time.atOffset(r.zoneOffset ?: zone.rules.getOffset(r.time)).toLocalDate()
@@ -271,6 +294,7 @@ class HealthConnectPlugin(private val activity: Activity) : Plugin(activity) {
             for ((d, v) in all) day(d).put("hrv_ms", v.average())
         }
         out.put("days", JSArray().apply { days.values.forEach { put(it) } })
+        out.put("errors", JSArray().apply { errors.forEach { (name, why) -> put("$name ($why)") } })
         return out
     }
 
