@@ -64,7 +64,9 @@ Android OAuth client:
 - **Clients:** package `io.github.njk639.fitledger` with the SHA-1 above.
 - **Data Access:** only `.../auth/drive.file`.
 - **Branding:** home page `https://nkuehnle.github.io/FitCodex/`, privacy policy
-  `https://nkuehnle.github.io/FitCodex/privacy.html`, authorized domain `nkuehnle.github.io`.
+  `https://nkuehnle.github.io/FitCodex/privacy.html`, terms `https://nkuehnle.github.io/FitCodex/terms.html`,
+  authorized domain `nkuehnle.github.io`. The logo is optional: 120 x 120, and adding one means the app has
+  to go through brand verification.
 - **Audience:** user type External, then **Publish app**. While it's in Testing, only listed test users
   can connect, and their access runs out after 7 days.
 
