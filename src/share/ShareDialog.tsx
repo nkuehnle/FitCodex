@@ -39,6 +39,8 @@ export type ShareKind =
       stats?: CardContent["stats"];
       lines?: string[];
       render?: NonNullable<CardContent["visual"]>;
+      /** Draws the title and stats in white on this color. */
+      accent?: string;
     };
 
 /** One comparison strip for a "standings" share: drawn as SVG with its own heading. */
@@ -98,6 +100,7 @@ interface CardContent {
   lines: string[];
   /** A chart or body map rendered off-screen; its <svg> elements are inlined into the card. */
   visual: ((theme: ChartTheme, width: number, height: number, hide: boolean) => ReactNode) | null;
+  accent?: string;
 }
 
 function ShareDialog({ spec, onClose }: { spec: ShareKind; onClose: () => void }) {
@@ -143,7 +146,7 @@ function ShareDialog({ spec, onClose }: { spec: ShareKind; onClose: () => void }
   // Layout: header (title, subtitle, stats, lines) then the visual fills the rest.
   const statsH = content?.stats.length ? 150 : 0;
   // Text lines, plus a gap so the last one doesn't touch the visual's own labels.
-  const linesH = content?.lines.length ? content.lines.length * 44 + 24 : 0;
+  const linesH = content?.lines.length ? content.lines.length * 44 + 24 : content?.accent ? 32 : 0;
   const top = PAD + 150 + statsH + linesH;
   const visualH = Math.max(200, H - top - PAD - 40);
   const visualW = W - PAD * 2;
@@ -360,11 +363,13 @@ function composeSvg(o: {
   let y = PAD + 70;
   const parts: string[] = [];
   parts.push(`<rect width="${W}" height="${H}" fill="${theme.surface}"/>`);
+  const [ink, soft] = content.accent ? ["#ffffff", "rgba(255,255,255,0.85)"] : [theme.text, theme.muted];
+  if (content.accent) parts.push(`<rect width="${W}" height="${PAD + 150 + (content.stats.length ? 150 : 0)}" fill="${content.accent}"/>`);
   parts.push(
-    `<text x="${PAD}" y="${y}" font-size="64" font-weight="700" fill="${theme.text}" font-family="${font}">${esc(fit(o.title, 64))}</text>`,
+    `<text x="${PAD}" y="${y}" font-size="64" font-weight="700" fill="${ink}" font-family="${font}">${esc(fit(o.title, 64))}</text>`,
   );
   y += 56;
-  parts.push(`<text x="${PAD}" y="${y}" font-size="34" fill="${theme.muted}" font-family="${font}">${esc(fit(o.subtitle, 34))}</text>`);
+  parts.push(`<text x="${PAD}" y="${y}" font-size="34" fill="${soft}" font-family="${font}">${esc(fit(o.subtitle, 34))}</text>`);
   y += 30;
   if (content.stats.length) {
     const colW = (W - PAD * 2) / content.stats.length;
@@ -375,9 +380,9 @@ function composeSvg(o: {
       const x = PAD + i * colW;
       const value = o.hide && /\d/.test(s.value) && !s.label.match(/workouts|sets|PRs/i) ? "•••" : s.value;
       parts.push(
-        `<text x="${x}" y="${y + 80}" font-size="${size}" font-weight="700" fill="${theme.text}" font-family="${font}">${esc(value)}</text>`,
+        `<text x="${x}" y="${y + 80}" font-size="${size}" font-weight="700" fill="${ink}" font-family="${font}">${esc(value)}</text>`,
       );
-      parts.push(`<text x="${x}" y="${y + 120}" font-size="28" fill="${theme.muted}" font-family="${font}">${esc(s.label)}</text>`);
+      parts.push(`<text x="${x}" y="${y + 120}" font-size="28" fill="${soft}" font-family="${font}">${esc(s.label)}</text>`);
     });
     y += 150;
   }
@@ -396,12 +401,13 @@ function composeSvg(o: {
   const gaps = 16 * Math.max(0, boxes.length - 1);
   const natural = boxes.reduce((n, b) => n + b.h, 0);
   const scale = natural > 0 ? Math.min(1, (o.visualH - gaps) / natural) : 1;
-  let vy = o.top;
+  // Cards with a colored top have their picture in the middle of what's left.
+  let vy = o.top + (content.accent ? Math.max(0, o.visualH - natural * scale - gaps) / 2 : 0);
   for (const b of boxes) {
     const h = b.h * scale;
     if (h < 40) break;
     parts.push(
-      `<svg x="${PAD}" y="${vy}" width="${o.visualW * scale}" height="${h}" viewBox="${b.vb}" preserveAspectRatio="xMidYMid meet">${b.svg.innerHTML}</svg>`,
+      `<svg x="${content.accent ? PAD + (o.visualW * (1 - scale)) / 2 : PAD}" y="${vy}" width="${o.visualW * scale}" height="${h}" viewBox="${b.vb}" preserveAspectRatio="xMidYMid meet" font-family="${font}">${b.svg.innerHTML}</svg>`,
     );
     vy += h + 16;
   }
@@ -468,7 +474,7 @@ async function buildContent(spec: ShareKind, unit: "kg" | "lb", parts: Parts = "
       };
     }
     case "visual":
-      return { title: spec.title, subtitle: spec.subtitle ?? "", stats: spec.stats ?? [], lines: spec.lines ?? [], visual: spec.render ?? null };
+      return { title: spec.title, subtitle: spec.subtitle ?? "", stats: spec.stats ?? [], lines: spec.lines ?? [], visual: spec.render ?? null, accent: spec.accent };
     case "workout": {
       const d = (await api.workoutDetail(spec.workoutId)) as WorkoutDetail;
       const values = Object.fromEntries(d.muscle_sets);

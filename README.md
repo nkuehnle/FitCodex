@@ -109,7 +109,9 @@ from **Settings → Import, export & backup → Restore…**.
   set target.
 - **Good days and bad days:** what your best and worst training days had in common: sleep, HRV,
   calories, time of day, rest, recent sets and exercise order. It says so when nothing stands out.
-- **Year in training:** a recap of any year to swipe through, with a card to share for each part.
+- **Year in training:** a recap of any year to swipe through: an overview, workouts by month, weight
+  moved, your strongest lifts by percentile, most improved, muscles, days trained and cardio. Each
+  card can be shared.
 - **Lift goals:** set a target estimated 1RM with an optional date, see it on the chart, and see
   when your trend reaches it.
 - **What worked:** compare any two phases side by side, including sessions, sets, strength and

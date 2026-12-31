@@ -624,15 +624,33 @@ export interface YearRecap {
   totals: YearTotals;
   before: YearTotals | null;
   months: number[];
+  /** All of the year before. */
+  before_months: number[];
+  /** Every day trained: [date, weight moved in kg]. */
+  trained: [string, number][];
+  off: string[];
   weekdays: number[];
   longest_streak: number;
   days_off: number;
   prs: number;
-  heaviest: { exercise_id: number; name: string; weight_kg: number; reps: number; date: string } | null;
+  /** The year's best set of each free-weight lift, highest percentile among competitive lifters first (up to 5). */
+  strongest: {
+    exercise_id: number;
+    name: string;
+    weight_kg: number;
+    reps: number;
+    date: string;
+    percentile: number;
+    /** The lowest and highest percentile the reference data can tell apart. */
+    limits: [number, number];
+    tier: string;
+    rough: boolean;
+  }[];
+  strongest_missing: "profile" | "bodyweight" | null;
   improved: { exercise_id: number; name: string; change: number }[];
   favorites: [string, number][];
   muscles: [string, number][];
-  cardio: { sessions: number; duration_s: number; distance_m: number };
+  cardio: { sessions: number; duration_s: number; distance_m: number; kinds: [string, number][]; months: number[] };
 }
 
 export interface Phase {

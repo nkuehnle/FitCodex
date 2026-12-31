@@ -25,13 +25,14 @@ use serde::Serialize;
 use crate::Result;
 use crate::db::Db;
 use crate::library::library;
-use crate::norms::{Sex, Who, exercise_references};
+use crate::exercises::ExerciseInfo;
+use crate::norms::{Reference, Sex, Who, exercise_references};
 use crate::stats::e1rm;
 
 /// Lifts count if trained within this many days.
 const RECENT_DAYS: i64 = 90;
 /// Sets above this many reps make a poor 1RM estimate.
-const MAX_REPS: i64 = 12;
+pub(crate) const MAX_REPS: i64 = 12;
 /// The most one lift counts as ahead or behind when averaged into a muscle or movement.
 const MAX_SWING: f64 = 0.5;
 /// A muscle or movement this far from your average is behind or ahead.
@@ -144,8 +145,18 @@ pub fn side_diff(left: f64, right: f64) -> f64 {
     (right - left) / ((left + right) / 2.0)
 }
 
+/// An estimated 1RM as the references measure it, and where it stands among competitors.
+pub(crate) fn against_competitors(e: &ExerciseInfo, who: &Who, e1rm_kg: f64) -> Option<(f64, Reference)> {
+    // Per-hand weights are compared as both hands together, as the references measure.
+    let both = if e.load_mode == "per_hand" && !ONE_DUMBBELL.contains(&e.slug.as_str()) { 2.0 } else { 1.0 };
+    let value = e1rm_kg * both;
+    // The competition reference (it has tiers), not self-reported gym bests.
+    let r = exercise_references(&e.slug, who, &[value], &[]).into_iter().find(|r| r.unit == "kg" && !r.tiers.is_empty())?;
+    Some((value, r))
+}
+
 impl Db {
-    fn who(&self, today: NaiveDate) -> Result<std::result::Result<Who, &'static str>> {
+    pub(crate) fn who(&self, today: NaiveDate) -> Result<std::result::Result<Who, &'static str>> {
         let sex = match self.setting("sex")?.as_deref() {
             Some("male") => Sex::Male,
             Some("female") => Sex::Female,
@@ -239,13 +250,7 @@ impl Db {
         let mut lifts: Vec<Lift> = Vec::new();
         for e in self.list_exercises(true)? {
             let Some(&top) = best.get(&e.id) else { continue };
-            // Per-hand weights are compared as both hands together, as the references measure.
-            let both = if e.load_mode == "per_hand" && !ONE_DUMBBELL.contains(&e.slug.as_str()) { 2.0 } else { 1.0 };
-            let value = top * both;
-            // The competition reference (it has tiers), not self-reported gym bests.
-            let Some(r) = exercise_references(&e.slug, &who, &[value], &[]).into_iter().find(|r| r.unit == "kg" && !r.tiers.is_empty()) else {
-                continue;
-            };
+            let Some((value, r)) = against_competitors(&e, &who, top) else { continue };
             let Some(median) = r.points.iter().find(|p| p.0 == 50.0).map(|p| p.1).filter(|m| *m > 0.0) else { continue };
             lifts.push(Lift {
                 standing: LiftStanding {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { TimeOff, YearRecap } from "./api";
 import { plateaus } from "./charts/stall";
-import { slides } from "./pages/YearPage";
+import { rankText, slides } from "./pages/YearPage";
 import { addDays, isOff, offBands } from "./timeOff";
 
 const off = (start_date: string, end_date: string | null): TimeOff => ({ id: 1, kind: "sick", start_date, end_date });
@@ -42,28 +42,51 @@ describe("year in training", () => {
     totals: { ...totals, workouts: 1, volume_kg: 0 },
     before: null,
     months: [1, ...Array(11).fill(0)],
+    before_months: Array(12).fill(0),
+    trained: [["2024-01-01", 0]],
+    off: [],
     weekdays: [1, 0, 0, 0, 0, 0, 0],
     longest_streak: 1,
     days_off: 0,
     prs: 0,
-    heaviest: null,
+    strongest: [],
+    strongest_missing: null,
     improved: [],
     favorites: [],
     muscles: [],
-    cardio: { sessions: 0, duration_s: 0, distance_m: 0 },
+    cardio: { sessions: 0, duration_s: 0, distance_m: 0, kinds: [], months: Array(12).fill(0) },
   };
 
   it("leaves out cards with nothing to say", () => {
     const s = slides(empty, "lb", {});
-    expect(s.map((x) => x.title)).toEqual(["2024 in training"]);
-    expect(s[0].lines).toEqual([]);
+    expect(s.map((x) => x.title)).toEqual(["2024 in training", "Workouts"]);
+    expect(s[1].lines).toEqual([]);
   });
 
   it("compares with the year before", () => {
     const r = { ...empty, totals, before: { ...totals, workouts: 200 }, days_off: 1 };
     const s = slides(r, "kg", {});
-    expect(s[0].lines).toEqual(["13 fewer than in 2023."]);
-    expect(s.map((x) => x.title)).toEqual(["2024 in training", "Weight moved", "Showing up"]);
-    expect(s[1].lines).toEqual(["About as much as 1,068 cars."]);
+    expect(s[1].lines).toEqual(["13 fewer than in 2023."]);
+    expect(s.map((x) => x.title)).toEqual(["2024 in training", "Workouts", "Weight moved", "Showing up"]);
+    expect(s[2].lines).toEqual(["About as much as 1,068 cars."]);
+  });
+
+  it("ranks lifts, and says so when the reference data runs out", () => {
+    const lift = {
+      exercise_id: 1,
+      name: "Bench Press (Barbell)",
+      weight_kg: 80,
+      reps: 5,
+      date: "2024-05-01",
+      limits: [5, 95] as [number, number],
+      tier: "Novice",
+      rough: false,
+    };
+    const text = (percentile: number, rough = false) => rankText({ ...lift, percentile, rough });
+    expect([text(21.4), text(26, true), text(5), text(95)]).toEqual(["21st", "~26th", "<5th", ">95th"]);
+    const card = (percentile: number) =>
+      slides({ ...empty, strongest: [{ ...lift, percentile }] }, "kg", {}).find((x) => x.kind === "strongest")!;
+    expect(card(21.4).stats[0]).toEqual({ label: "percentile, Bench Press", value: "21st" });
+    expect(card(5).stats[0].value).toBe("Novice");
   });
 });

@@ -2870,6 +2870,7 @@ a.start-row {
 .year-card {
   flex: 0 0 100%;
   min-width: 0;
+  overflow: hidden;
   min-height: 440px;
   scroll-snap-align: start;
   scroll-snap-stop: always;
@@ -2879,7 +2880,27 @@ a.start-row {
   font-size: clamp(2rem, 11vw, 3.4rem);
   font-weight: 750;
   line-height: 1.1;
-  color: var(--accent);
+}
+/* The colored top of a year card, out to the card's edges. */
+.year-hero {
+  margin: -12px -14px 12px;
+  padding: 12px 14px;
+}
+/* Not the share dialog, which opens inside the title row. */
+.year-hero > :not(.title-row),
+.year-hero > .title-row > .section-title {
+  color: #fff;
+}
+.year-hero .stat-label {
+  color: inherit;
+}
+.year-hero .stats-row {
+  margin-bottom: 0;
+}
+.year-hero > .title-row > .button {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.16);
+  border-color: transparent;
 }
 .year-visual {
   margin-top: 16px;
