@@ -1484,6 +1484,19 @@ fn take_widget_action(app: tauri::AppHandle) -> CmdResult<serde_json::Value> {
     Ok(serde_json::Value::Null)
 }
 
+/// Whether Android lets reminders come on time (Android 14+ makes the user allow it; otherwise they
+/// can be up to an hour late). `open` shows the screen where that's allowed. Always true elsewhere.
+#[tauri::command]
+fn exact_alarms(app: tauri::AppHandle, open: bool) -> CmdResult<bool> {
+    #[cfg(target_os = "android")]
+    if let Some(t) = app.try_state::<RestTimer>() {
+        let v = t.0.run_mobile_plugin::<serde_json::Value>("exactAlarms", serde_json::json!({ "open": open })).map_err(|e| e.to_string())?;
+        return Ok(v["allowed"].as_bool().unwrap_or(true));
+    }
+    let _ = (app, open);
+    Ok(true)
+}
+
 // ---- Settings ---------------------------------------------------------------------------------------
 
 #[tauri::command]
@@ -1650,7 +1663,7 @@ pub fn run() {
             preview_inbody_csv, import_inbody_csv, diet_days, save_diet_day, energy_balance,
             body_parts, measurements, add_measurement, delete_measurement,
             export_file, backup_to, inspect_backup, restore_from, db_info, save_base64, copy_png,
-            rest_android_status, rest_android_rest, rest_android_clear, rest_android_nudges, day_reminder, home_widget, take_widget_action, typical_duration, auto_backup, drive_connect, drive_backup, cardio_sessions, log_cardio, health_connect_status, health_connect_connect, health_connect_open,
+            rest_android_status, rest_android_rest, rest_android_clear, rest_android_nudges, day_reminder, home_widget, take_widget_action, exact_alarms, typical_duration, auto_backup, drive_connect, drive_backup, cardio_sessions, log_cardio, health_connect_status, health_connect_connect, health_connect_open,
             health_connect_sync, import_fit, day_health, fatigue,
             share_export, share_backup, share_png, save_png_to_photos, read_inbody_image, stage_backup,
             counts, get_setting, set_setting,

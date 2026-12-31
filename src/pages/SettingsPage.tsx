@@ -19,6 +19,27 @@ const WEEK: [number, string][] = [
   [0, "Sun"],
 ];
 
+/** Android 14+ only lets reminders come on time if the user allows it; shown until they do. */
+function OnTimeReminders() {
+  const [allowed, setAllowed] = useState(true);
+  useEffect(() => {
+    if (!IS_ANDROID) return;
+    const check = () => document.visibilityState === "visible" && api.exactAlarms(false).then(setAllowed);
+    check();
+    document.addEventListener("visibilitychange", check);
+    return () => document.removeEventListener("visibilitychange", check);
+  }, []);
+  if (allowed) return null;
+  return (
+    <div className="row">
+      <span className="muted small">Android may deliver reminders up to an hour late.</span>
+      <button className="button small" onClick={() => api.exactAlarms(true)}>
+        Allow on-time reminders
+      </button>
+    </div>
+  );
+}
+
 /** Weigh-in days and the reminder time for each. */
 function WeighInDays() {
   const [plan, setPlan] = useState<WeighInPlan | null>(null);
@@ -54,6 +75,7 @@ function WeighInDays() {
           ? "A notification reminds you on these days, unless you've already logged a weight that day."
           : "The Workouts tab reminds you on these days. On Android you also get a notification."}
       </p>
+      {plan.times.some((t) => t) && <OnTimeReminders />}
     </section>
   );
 }
@@ -84,6 +106,7 @@ function WorkoutReminders() {
       {row("planned", "Training days", "17:00")}
       {row("optional", "Rest days with an optional activity", "12:00")}
       <p className="muted small">From your schedule. No reminder on a day you've already started a workout.</p>
+      {(plan.planned || plan.optional) && <OnTimeReminders />}
     </section>
   );
 }
@@ -215,7 +238,21 @@ export default function SettingsPage() {
       </section>
       <section className="card">
         <h2 className="section-title">About</h2>
-        <p className="small">FitCodex keeps everything on this device. No account, no server.</p>
+        <p className="small">
+          Version {__APP_VERSION__} (
+          <a href={`https://github.com/nkuehnle/FitCodex/commit/${__GIT_COMMIT__.replace("-dirty", "")}`} target="_blank" rel="noreferrer">
+            {__GIT_COMMIT__}
+          </a>
+          )
+        </p>
+        <p className="small">
+          FitCodex keeps your data on this device. No account, no server.{" "}
+          <a href="#/privacy">Privacy policy</a>
+        </p>
+        <p className="small muted">
+          FitCodex is not a medical device and does not diagnose, treat, cure or prevent any medical condition. Ask a healthcare professional
+          for medical advice.
+        </p>
         <button
           className="button small"
           onClick={() => api.setSetting(GETTING_STARTED_KEY, "shown").then(() => (window.location.hash = "#/history"))}
@@ -228,7 +265,10 @@ export default function SettingsPage() {
             free-exercise-db
           </a>
           , released into the public domain under the Unlicense. Muscle mappings for those exercises were generated automatically; you can
-          edit any of them.
+          edit any of them.{" "}
+          <a href="https://github.com/nkuehnle/FitCodex#credits" target="_blank" rel="noreferrer">
+            All data sources and credits
+          </a>
         </p>
       </section>
     </div>

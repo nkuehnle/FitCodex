@@ -995,8 +995,10 @@ export const api = {
     invoke<void>("day_reminder", { kind, from, minutes, titles, texts }),
   /** Android only: the home-screen widget's numbers (a JSON WidgetSnapshot, see widget.ts). */
   widget: (json: string) => invoke<void>("home_widget", { json }),
-  /** Android only: the widget button that opened the app, once (null when none). */
-  takeWidgetAction: () => invoke<{ action: "start" | "weigh_in"; templateId: number } | null>("take_widget_action"),
+  /** Android only: the widget button (or Health Connect privacy link) that opened the app, once (null when none). */
+  takeWidgetAction: () => invoke<{ action: "start" | "weigh_in" | "privacy"; templateId: number } | null>("take_widget_action"),
+  /** Android only: whether reminders can come on time; `open` shows the system screen to allow it. */
+  exactAlarms: (open: boolean) => invoke<boolean>("exact_alarms", { open }),
   cardioSessions: () => invoke<CardioSession[]>("cardio_sessions"),
   logCardio: (entry: CardioEntry) => invoke<number>("log_cardio", { entry }),
   /** Android only: Health Connect (Garmin Connect, Fitbit, Oura, … write there). */

@@ -148,6 +148,7 @@ export async function handleWidgetAction(navigate: (path: string) => void) {
   if (!IS_ANDROID) return;
   const a = await api.takeWidgetAction().catch(() => null);
   if (!a) return;
+  if (a.action === "privacy") return navigate("/privacy");
   if (a.action === "weigh_in") {
     pendingWeighIn = true;
     // Not "/history": opening the app with a workout in progress jumps from there to the workout.

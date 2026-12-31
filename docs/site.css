@@ -1,0 +1,29 @@
+:root {
+  color-scheme: light dark;
+}
+body {
+  margin: 0;
+  background: light-dark(#f5f6f8, #0f1115);
+  color: light-dark(#16191e, #e7e9ee);
+  font: 16px/1.6 system-ui, sans-serif;
+}
+main {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 24px 20px 64px;
+}
+a {
+  color: light-dark(#5a4bd1, #9a8fff);
+}
+.muted {
+  color: light-dark(#5d6572, #98a0ac);
+}
+.shots {
+  display: flex;
+  gap: 12px;
+  overflow-x: auto;
+}
+.shots img {
+  width: 220px;
+  border-radius: 12px;
+}

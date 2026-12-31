@@ -254,7 +254,7 @@ export default function DataPage() {
 }
 
 /** Optional: the automatic backup also goes to a "FitCodex" folder in Google Drive. Off until turned on. */
-function DriveBackup() {
+function DriveBackup({ keeps }: { keeps: number }) {
   const [d, setD] = useState<{ on: boolean; last: string | null; error: string | null } | null>(null);
   const [busy, setBusy] = useState(false);
   const load = () =>
@@ -300,7 +300,8 @@ function DriveBackup() {
             {busy ? "Uploading…" : "Back up to Drive now"}
           </button>
           <span className="muted small">
-            {d.last ? `Last Drive backup: ${formatDate(d.last)} ${d.last.slice(11, 16)}.` : "No Drive backup yet."} Same schedule as above.
+            {d.last ? `Last Drive backup: ${formatDate(d.last)} ${d.last.slice(11, 16)}.` : "No Drive backup yet."} Same schedule as above; Drive
+            keeps the newest {keeps}.
           </span>
         </div>
       )}
@@ -496,7 +497,7 @@ function ExportBackup() {
             )}
           </>
         )}
-        {IS_ANDROID && <DriveBackup />}
+        {IS_ANDROID && <DriveBackup keeps={auto?.days === "1" ? 7 : 4} />}
         {pending && (
           <div className="restore-confirm">
             <table className="sets small">

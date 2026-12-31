@@ -357,4 +357,26 @@ mod tests {
         assert_eq!(check.setting("mine").unwrap().as_deref(), Some("yes"), "the snapshot holds the old data");
         std::fs::remove_dir_all(&dir).unwrap();
     }
+
+    #[test]
+    fn backups_carry_every_scale_setting() {
+        let dir = std::env::temp_dir().join(format!("fitledger-scale-backup-test-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("backup.fitcodex");
+        let mut db = Db::open_in_memory().unwrap();
+        db.save_scale_profile(r#"{"id":"arboleaf","name":"Mine","bluetooth":{"protocol":"qn","user_key":1000}}"#).unwrap();
+        let settings = [("scale_slot.arboleaf", "3"), ("scale_address.arboleaf", "AA:BB:CC:DD:EE:FF"), ("quick_weigh_in", "arboleaf")];
+        for (k, v) in settings {
+            db.set_setting(k, v).unwrap();
+        }
+        db.backup_to(&file).unwrap();
+
+        let mut phone = Db::open_in_memory().unwrap();
+        phone.restore_from(&file).unwrap();
+        assert_eq!(phone.scale_profile("arboleaf").unwrap().name, "Mine");
+        for (k, v) in settings {
+            assert_eq!(phone.setting(k).unwrap().as_deref(), Some(v), "{k}");
+        }
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
 }

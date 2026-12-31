@@ -49,10 +49,13 @@ which git ignores). Keep both safe: app updates must be signed with the same key
 1. Bump the version in `package.json`, `src-tauri/tauri.conf.json` and `src-tauri/Cargo.toml`.
    Also bump `bundle.android.versionCode` in `tauri.conf.json`: Android only installs a higher
    code, and a pre-release version such as `1.0.0-beta` doesn't raise the code on its own.
-2. Build the signed arm64 APK (above), commit on `main`, tag `v<version>`, and push both.
+2. Commit on `main`, then build the signed arm64 APK (above): Settings › About shows the commit it was
+   built from, with `-dirty` if there were uncommitted changes. Tag `v<version>` and push both.
 3. Create a GitHub pre-release for the tag with the APK attached as `fitledger-<version>.apk`.
    The APK is over GitHub's 100 MB file limit for git with all ABIs and doesn't belong in the repo
    anyway: always attach it to the release.
+
+For Google Play, see [PLAY_STORE.md](PLAY_STORE.md).
 
 ## How some things work
 
@@ -67,7 +70,9 @@ clock). During each rest `RestChimeService.kt` runs as a media-playback foregrou
 buzzes at 3, 2 and 1 s left and plays a chime on the media stream (media volume, ducking music) at
 0, with the screen off or in another app. It is started while the app is in front, because
 Android mutes audio from a service started in the background; an exact alarm 3 s before the end
-restarts it if it was killed.
+restarts it if it was killed. On Android 14+ alarms are exact only once the user allows it
+(Settings › Weigh-in days or Workout reminders › Allow on-time reminders); otherwise reminders can be up
+to an hour late, and the backup alarm only shows the notification.
 
 **Reminders.** During a live workout `src/nudges.ts` works out two reminders and hands them to
 `RestTimerPlugin.kt` (`nudges`), which sets exact alarms (`NudgeReceiver`): mark off the next set
@@ -86,7 +91,8 @@ same signing key, which is one more reason to keep the keystore safe. To test on
 
 **Google Drive backup (optional, Android).** Off by default; the Data page turns it on. The
 automatic backup is then also uploaded to a "FitCodex" folder in the user's Drive, on the same
-schedule and with the same number kept (`DrivePlugin.kt`, registered as the `drive` plugin). It
+schedule and with the same number kept (`DrivePlugin.kt`, registered as the `drive` plugin; older copies
+are deleted after each upload, `DriveRetentionTest.kt`). It
 asks only for the `drive.file` scope, so it sees just the files it created. Google matches the app
 by package name and signing SHA-1 against an Android OAuth client in a Google Cloud project, so
 only APKs signed with the release key can sign in; there is no client ID or secret in the code.

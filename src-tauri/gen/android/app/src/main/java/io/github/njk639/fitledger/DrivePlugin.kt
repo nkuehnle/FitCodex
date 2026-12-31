@@ -33,6 +33,16 @@ class DriveUploadArgs {
     var keep: Int = 4
 }
 
+/**
+ * Ids to delete from [files] (id to name) after uploading [newId] as [newName], so that only the
+ * newest [keep] backups stay. Same-day copies share a name and replace each other; names carry the
+ * date, so the newest sorts last. Files without [prefix] are never touched.
+ */
+internal fun staleBackups(files: List<Pair<String, String>>, newId: String, newName: String, prefix: String, keep: Int): List<String> {
+    val (same, older) = files.filter { it.first != newId && it.second.startsWith(prefix) }.partition { it.second == newName }
+    return (same + older.sortedByDescending { it.second }.drop(maxOf(keep - 1, 0))).map { it.first }
+}
+
 private class Unauthorized : Exception("Google Drive rejected the sign-in")
 
 /**
@@ -129,15 +139,12 @@ class DrivePlugin(private val activity: Activity) : Plugin(activity) {
         put.outputStream.use { out -> file.inputStream().use { it.copyTo(out) } }
         val id = JSONObject(read(put)).getString("id")
 
-        // Same-day copies replace each other; then only the newest `keep` names stay.
-        val q = "'$folder' in parents and trashed = false and name contains '${a.prefix}'"
-        val list = read(open("GET", "https://www.googleapis.com/drive/v3/files?pageSize=200&fields=files(id,name)&q=" + enc(q), token))
+        // Only files this app uploaded are listed (drive.file scope).
+        val q = "'$folder' in parents and trashed = false"
+        val list = read(open("GET", "https://www.googleapis.com/drive/v3/files?pageSize=1000&fields=files(id,name)&q=" + enc(q), token))
         val files = JSONObject(list).getJSONArray("files")
-        val others = (0 until files.length()).map { files.getJSONObject(it) }
-            .map { it.getString("id") to it.getString("name") }
-            .filter { it.first != id && it.second.startsWith(a.prefix) }
-        val (same, older) = others.partition { it.second == a.name }
-        (same + older.sortedByDescending { it.second }.drop(maxOf(a.keep - 1, 0))).forEach { (old, _) ->
+        val all = (0 until files.length()).map { files.getJSONObject(it) }.map { it.getString("id") to it.getString("name") }
+        staleBackups(all, id, a.name, a.prefix, a.keep).forEach { old ->
             read(open("DELETE", "https://www.googleapis.com/drive/v3/files/$old", token))
         }
     }

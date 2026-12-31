@@ -77,7 +77,8 @@ are a setting.
 - Android account backup (Android Auto Backup of a DB snapshot): done, tested with uninstall/reinstall.
 - Optional Google Drive backups (visible folder, on the automatic backup's schedule): built for
   Android and in use on the user's phone. Desktop and restoring straight from Drive: not started.
-- Play Store release ($25 one-time developer fee; privacy policy page needed).
+- Play Store release: the app, listing and privacy policy are ready; the account and console steps are in
+  [PLAY_STORE.md](PLAY_STORE.md).
 
 ## Notes
 

@@ -35,6 +35,7 @@ class HomeWidget : AppWidgetProvider() {
         private const val ACTION_MIDNIGHT = "io.github.njk639.fitledger.WIDGET_MIDNIGHT"
         private const val EXTRA_ACTION = "widget_action"
         private const val EXTRA_TEMPLATE = "widget_template"
+        private val PRIVACY_LINKS = listOf("androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE", "android.intent.action.VIEW_PERMISSION_USAGE")
 
         private fun prefs(ctx: Context) = ctx.getSharedPreferences("home_widget", Context.MODE_PRIVATE)
 
@@ -43,8 +44,14 @@ class HomeWidget : AppWidgetProvider() {
             redraw(ctx)
         }
 
-        /** Remembers a widget tap that opened (or came back to) the app, for the web UI to take. */
+        /** Remembers a widget tap that opened (or came back to) the app, for the web UI to take.
+         *  Health Connect's privacy policy link arrives the same way. */
         fun takeIntent(ctx: Context, intent: Intent?) {
+            if (intent?.action in PRIVACY_LINKS) {
+                prefs(ctx).edit().putString("action", "privacy").remove("template").apply()
+                intent?.action = Intent.ACTION_MAIN
+                return
+            }
             val action = intent?.getStringExtra(EXTRA_ACTION) ?: return
             prefs(ctx).edit().putString("action", action).putInt("template", intent.getIntExtra(EXTRA_TEMPLATE, -1)).apply()
             intent.removeExtra(EXTRA_ACTION)

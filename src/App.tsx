@@ -6,6 +6,7 @@ import DataPage from "./pages/DataPage";
 import ExercisesPage from "./pages/ExercisesPage";
 import HistoryPage from "./pages/HistoryPage";
 import PlanPage from "./pages/PlanPage";
+import PrivacyPage from "./pages/PrivacyPage";
 import ReviewPage from "./pages/ReviewPage";
 import SettingsPage from "./pages/SettingsPage";
 import StatsPage from "./pages/StatsPage";
@@ -78,6 +79,7 @@ const TAB_OF: Record<string, string> = {
   plan: "settings",
   data: "settings",
   review: "settings",
+  privacy: "settings",
   more: "settings",
 };
 
@@ -183,6 +185,9 @@ export default function App() {
       break;
     case "review":
       page = <ReviewPage />;
+      break;
+    case "privacy":
+      page = <PrivacyPage />;
       break;
     case "settings":
       page = <SettingsPage />;

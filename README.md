@@ -211,10 +211,12 @@ calories).
 
 ### Your data
 
-- **Offline first.** The only network use is a one-time 12 MB download of the InBody sheet reader
-  the first time you read a sheet.
+- **Offline first.** The app goes online for only two things: a one-time 12 MB download of the InBody
+  sheet reader the first time you read a sheet, and Google Drive backups if you turn them on. See the
+  [privacy policy](https://nkuehnle.github.io/FitCodex/privacy.html).
 - **Backups:** manual backups, a weekly (newest 4 kept) or daily (newest 7 kept) automatic backup
-  to `Download/FitCodex`, and Android's own account backup, which restores your data on a new
+  to `Download/FitCodex`, optionally the same to a FitCodex folder in your Google Drive (the same
+  number kept), and Android's own account backup, which restores your data on a new
   phone. On desktop you can choose the folder, such as one that Dropbox or Syncthing watches.
   Automatic backups run when you open the app or finish a workout, and a failed one shows a warning.
 - **Safe restores:** a safety copy of your current data is saved before any restore.

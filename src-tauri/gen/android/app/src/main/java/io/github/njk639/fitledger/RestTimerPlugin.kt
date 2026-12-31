@@ -215,13 +215,19 @@ object RestNotifications {
 class RestOverReceiver : BroadcastReceiver() {
     override fun onReceive(ctx: Context, intent: Intent) {
         if (intent.action != RestNotifications.ACTION_REST_OVER) return
-        RestNotifications.startChime(
-            ctx,
-            intent.getLongExtra("endsAt", System.currentTimeMillis()),
-            intent.getStringExtra("text") ?: "Time for your next set",
-            intent.getLongExtra("workoutStart", 0L),
-            intent.getStringExtra("title") ?: "Workout in progress",
-        )
+        val text = intent.getStringExtra("text") ?: "Time for your next set"
+        try {
+            RestNotifications.startChime(
+                ctx,
+                intent.getLongExtra("endsAt", System.currentTimeMillis()),
+                text,
+                intent.getLongExtra("workoutStart", 0L),
+                intent.getStringExtra("title") ?: "Workout in progress",
+            )
+        } catch (e: IllegalStateException) {
+            // Only an exact alarm may start a service from the background; otherwise just notify.
+            RestNotifications.alertRestOver(ctx, text)
+        }
     }
 }
 
@@ -246,6 +252,11 @@ class NudgeArgs {
     var finishAt: Long = 0
     var finishTitle: String = ""
     var finishText: String = ""
+}
+
+@InvokeArg
+class ExactAlarmsArgs {
+    var open: Boolean = false
 }
 
 @InvokeArg
@@ -364,6 +375,18 @@ class RestTimerPlugin(private val activity: Activity) : Plugin(activity) {
         val a = invoke.parseArgs(DoneArgs::class.java)
         DayReminder.done(activity, a.kind, a.date)
         invoke.resolve()
+    }
+
+    /** `{ allowed }`: whether reminders can come on time. With `open`, first shows Android's screen to allow it. */
+    @Command
+    fun exactAlarms(invoke: Invoke) {
+        val allowed = Build.VERSION.SDK_INT < 31 || activity.getSystemService(AlarmManager::class.java).canScheduleExactAlarms()
+        if (invoke.parseArgs(ExactAlarmsArgs::class.java).open && !allowed) {
+            activity.startActivity(
+                Intent(android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, android.net.Uri.parse("package:${activity.packageName}")),
+            )
+        }
+        invoke.resolve(JSObject().apply { put("allowed", allowed) })
     }
 
     /** New numbers for the home-screen widget (a JSON snapshot from widget.ts). */

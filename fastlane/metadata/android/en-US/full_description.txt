@@ -1,0 +1,34 @@
+FitCodex tracks your lifting, cardio, bodyweight and body composition, and shows you what is working. There is no account, no subscription and no ads. Your data stays on your phone, and you can export all of it whenever you like.
+
+LOG WORKOUTS QUICKLY
+• Every set comes pre-filled from last time
+• Suggested weights, warm-up sets and supersets
+• Rest timer with a chime that works with the screen off
+• Cardio by distance, time, floors or watts, with a start/stop timer
+• Your own templates or starter programs, on a weekly or custom schedule
+• Home-screen widget to start today's workout or log your weight
+
+SEE YOUR PROGRESS
+• Estimated one-rep max, volume and records for every exercise
+• A body map of the muscles you trained, against weekly set targets
+• Strength levels for your sex, age and bodyweight
+• Lifts marked as moving, flat or sliding
+• Cuts, gains and maintenance phases compared side by side
+• A yearly recap to swipe through and share
+
+TRACK YOUR BODY
+• Bodyweight trend with a goal and a target pace
+• Body measurements, body fat estimates and body-composition scans
+• Bluetooth weigh-ins with supported scales
+• Optional calories and protein, with an energy estimate from your own trend
+
+WORKS WITH YOUR WATCH
+With your permission, FitCodex reads weight, body composition, workouts, heart rate, sleep and steps from Health Connect. It never writes to it.
+
+YOUR DATA IS YOURS
+• Works offline
+• Automatic backups on your phone, and to your own Google Drive if you turn it on
+• Export to spreadsheet files, JSON or a PDF report
+• The source code is public
+
+FitCodex is not a medical device and does not diagnose, treat, cure, or prevent any medical condition. Its body-composition, calorie and strength figures are estimates. Consult a healthcare professional for medical advice, diagnosis, or treatment.

@@ -1,0 +1,4 @@
+• Settings › About shows the app version and build
+• The privacy policy is now in the app
+• Google Drive backup says how many copies it keeps
+• Android 14 and later: allow on-time reminders in Settings
