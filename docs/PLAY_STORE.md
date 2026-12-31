@@ -16,8 +16,8 @@ Everything on the store page lives in [`fastlane/metadata/android/en-US/`](../fa
 | `images/featureGraphic.png` | Feature graphic |
 | `images/phoneScreenshots/*.png` | Phone screenshots, in file-name order (2 to 8) |
 
-To change a text, edit its file. To change a picture, replace the file (an ordinary phone screenshot
-is the right size). Then check it all against Play's limits:
+To change a text, edit its file. To change a picture, replace the file. Screenshots must be
+exactly 9:16; ordinary phone screenshots are taller, so crop them or use the script below. Then check it all against Play's limits:
 
 ```sh
 python3 scripts/check_store_listing.py
@@ -37,23 +37,16 @@ pnpm tauri android build --aab --target aarch64 x86_64
 Output: `src-tauri/gen/android/app/build/outputs/bundle/universalRelease/app-universal-release.aab`.
 Every upload needs a higher `bundle.android.versionCode` than the last.
 
-## App signing: use the existing key
+## App signing
 
-In Play Console, before the first open-testing or production release, change the app signing key from
-Google's to ours (Protected with Play › Play Store protection › Manage Play app signing › Change key ›
-provide a copy of your key). Otherwise the Play version has a different signature: it can't update an
-installed GitHub APK, and Google Drive sign-in fails until its SHA-1 gets its own OAuth client.
+Google signs the Play version with its own key (Play Console didn't offer "Change key" when the app was
+set up on 2026-12-31); the release key signs what we upload. So:
 
-Download the PEPK tool and encryption key that page offers, then:
-
-```sh
-~/Android/jdk/bin/java -jar pepk.jar --keystore="$HOME/Android/liftbook-release.jks" --alias=liftbook \
-  --output=signing-key.zip --include-cert --rsa-aes-encryption --encryption-key-path=encryption_public_key.pem
-```
-
-It asks for the password in `~/Android/liftbook-keystore.properties`. If the page shows a different
-command, use that one with this keystore and alias. Afterwards, App signing should show this SHA-1:
-`BD:FD:0C:53:66:77:D0:BF:96:32:84:54:E0:95:64:8C:AD:65:9A:1A`.
+- The Play version and the GitHub APK can't update each other. To switch, save a backup in the app,
+  uninstall, install the other one and restore.
+- Google Drive sign-in needs an Android OAuth client for each fingerprint: the release key's SHA-1
+  (`BD:FD:0C:53:66:77:D0:BF:96:32:84:54:E0:95:64:8C:AD:65:9A:1A`) for the GitHub APK, and each SHA-1 on
+  Protected with Play > Play Store protection > Manage Play app signing for the Play version.
 
 ## Google Drive backup
 
@@ -61,7 +54,7 @@ The app asks only for `drive.file`, which Google lists as non-sensitive, so ther
 In [Google Cloud](https://console.cloud.google.com/auth/overview), in the project that has the app's
 Android OAuth client:
 
-- **Clients:** package `io.github.njk639.fitledger` with the SHA-1 above.
+- **Clients:** package `io.github.njk639.fitledger`, one Android client for each SHA-1 above.
 - **Data Access:** only `.../auth/drive.file`.
 - **Branding:** home page `https://nkuehnle.github.io/FitCodex/`, privacy policy
   `https://nkuehnle.github.io/FitCodex/privacy.html`, terms `https://nkuehnle.github.io/FitCodex/terms.html`,

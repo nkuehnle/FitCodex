@@ -20,7 +20,7 @@ import time
 import urllib.request
 
 import websockets
-from PIL import Image
+from PIL import Image, ImageDraw
 
 APP = "io.github.njk639.fitledger"
 OUT = pathlib.Path(__file__).parent.parent / "fastlane/metadata/android/en-US/images/phoneScreenshots"
@@ -41,6 +41,17 @@ SHOTS = [
     ("2_live_workout", "#/workout", "START"),
 ]
 TICK_SETS = "[...document.querySelectorAll('button')].filter((b) => b.textContent.trim() === '✓').slice(0, 3).forEach((b, i) => setTimeout(() => b.click(), i * 700))"
+
+
+def frame(shot: Image.Image) -> Image.Image:
+    """The app without Android's bars, on the icon's background color: Play wants exactly 9:16."""
+    shot = shot.convert("RGB").crop((0, 136, 1080, 2328))
+    shot = shot.resize((1160, round(1160 * shot.height / shot.width)), Image.LANCZOS)
+    mask = Image.new("L", shot.size, 0)
+    ImageDraw.Draw(mask).rounded_rectangle((0, 0, shot.width - 1, shot.height - 1), 48, fill=255)
+    page = Image.new("RGB", (1440, 2560), (25, 45, 59))
+    page.paste(shot, ((1440 - shot.width) // 2, (2560 - shot.height) // 2), mask)
+    return page
 
 
 async def js(expr: str):
@@ -86,7 +97,7 @@ def main():
             run(script)
             time.sleep(3)
         png = subprocess.check_output([*ADB, "exec-out", "screencap", "-p"])
-        Image.open(io.BytesIO(png)).convert("RGB").save(OUT / f"{name}.png", optimize=True)  # Play: no alpha
+        frame(Image.open(io.BytesIO(png))).save(OUT / f"{name}.png", optimize=True)  # Play: no alpha
         print(OUT / f"{name}.png")
     subprocess.run([*ADB, *demo, "exit"], check=True, stdout=subprocess.DEVNULL)
 

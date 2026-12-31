@@ -31,7 +31,7 @@ check(2 <= len(shots) <= 8, f"{len(shots)} phone screenshots (2 to 8)")
 for p in shots:
     im = Image.open(p)
     w, h = im.size
-    ok = im.mode != "RGBA" and min(w, h) >= 320 and max(w, h) <= 3840 and max(w, h) <= 2.3 * min(w, h) and p.stat().st_size <= 8 << 20
+    ok = im.mode != "RGBA" and min(w, h) >= 320 and max(w, h) <= 3840 and max(w, h) * 9 == min(w, h) * 16 and p.stat().st_size <= 8 << 20
     check(ok, f"{p.name}: {w}x{h} {im.mode}")
 
 sys.exit(bool(problems))
